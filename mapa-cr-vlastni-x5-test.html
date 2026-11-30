@@ -1,0 +1,340 @@
+<!doctype html>
+<html lang="cs">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#eef6fb">
+<title>X-5 · Předpověď počasí ČR</title>
+<style>
+:root{color-scheme:light;--ink:#17344a;--muted:#60798b;--line:#d5e2eb;--blue:#087da9}
+*{box-sizing:border-box}body{margin:0;background:#eef5fa;color:var(--ink);font:15px/1.45 system-ui,-apple-system,Segoe UI,sans-serif}
+main{max-width:1100px;margin:auto;padding:12px}header{display:flex;justify-content:space-between;gap:12px;align-items:center;flex-wrap:wrap;margin:4px 0 12px}
+h1{font-size:clamp(22px,4vw,32px);margin:0}p{margin:4px 0;color:var(--muted)}.tag{font-size:11px;letter-spacing:.08em;color:#47718a;font-weight:800}
+.card{background:white;border:1px solid var(--line);border-radius:16px;padding:12px;margin-bottom:12px;box-shadow:0 5px 20px #17344a0b}
+.status{font-size:12px;background:#f2f8fb;border:1px solid var(--line);padding:8px 10px;border-radius:9px}
+.map-shell{background:linear-gradient(145deg,#eaf5fb,#f7fbfd);border:1px solid #cbdfea;border-radius:14px;overflow:hidden;padding:8px}
+svg{display:block;width:100%;height:auto;max-height:72vh;touch-action:pan-y}
+.controls{display:flex;gap:7px;flex-wrap:wrap;align-items:center;margin-top:10px}
+button,select,input{font:inherit}button{border:1px solid #b9d2e1;background:#edf7fc;color:#17445e;border-radius:9px;padding:9px 12px;font-weight:700;min-height:40px}
+button[aria-pressed=true]{background:#cdeeff;border-color:#1684b6}button:disabled{opacity:.5}
+input[type=range]{flex:1;min-width:160px;accent-color:#087da9}
+.legend{display:flex;gap:12px;flex-wrap:wrap;font-size:12px;color:#456174;margin-top:9px}
+.dot{display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:5px}
+.stats{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}
+.stat{background:#f5f9fc;border:1px solid #dce8ef;border-radius:10px;padding:9px}.stat b{display:block;font-size:18px}
+.city-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(145px,1fr));gap:7px}
+.region-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(205px,1fr));gap:8px}.region-card{border:1px solid #dce8ef;border-radius:10px;background:#fbfdff;padding:10px}.region-card strong{display:block;font-size:13px;margin-bottom:5px}.region-card .region-main{font-size:17px;font-weight:800;color:#087da9}.region-card small{display:block;color:var(--muted);font-size:11px;margin-top:3px}.region-card.insufficient{background:#f7f9fb;color:var(--muted)}
+.city{padding:8px;border:1px solid #dce8ef;border-radius:9px;background:#fbfdff;font-size:12px}.city strong{display:block;font-size:13px}
+.note{font-size:11px;color:var(--muted)}
+@media(max-width:600px){main{padding:8px}.card{padding:9px}.stats{grid-template-columns:repeat(2,minmax(0,1fr))}svg{max-height:none}}
+</style>
+</head>
+<body><main>
+<header style="justify-content:flex-end;min-height:0;padding:0;margin:0;border:0;background:transparent"><div id="status" class="status">Načítám předpověď…</div></header>
+<section class="card" style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">
+ <label for="forecastModel" style="font-weight:700">Meteorologický model</label>
+ <select id="forecastModel"><option value="openmeteo">Open-Meteo · automatický výběr</option><option value="ecmwf">ECMWF IFS HRES · 9 km</option></select>
+ <button id="refresh" type="button">↻ Obnovit data</button>
+ <span id="stationStatus" class="note">ČHMÚ stanice: načítám…</span>
+</section>
+<section class="card">
+<div class="stats">
+ <div class="stat"><span class="note">Průměrná teplota</span><b id="avgTemp">—</b></div>
+ <div class="stat"><span class="note">Průměrný vítr</span><b id="avgWind">—</b></div>
+ <div class="stat"><span class="note">Srážky ve městech</span><b id="rainCount">—</b></div>
+ <div class="stat"><span class="note">Platnost předpovědi</span><b id="validTime" style="font-size:15px">—</b></div>
+</div></section>
+<section class="card">
+<div class="map-shell">
+<svg id="weatherMap" viewBox="0 0 800 560" role="img" aria-label="Vlastní schematická vektorová mapa České republiky s meteorologickými údaji">
+<defs>
+ <linearGradient id="land" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#e4edcf"/><stop offset=".48" stop-color="#d7e7ce"/><stop offset="1" stop-color="#c8dfd4"/></linearGradient>
+ <linearGradient id="terrainBg" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#dcecf0"/><stop offset=".48" stop-color="#edf1df"/><stop offset="1" stop-color="#dce9e8"/></linearGradient>
+ <radialGradient id="hillshade"><stop stop-color="#a9c6a4" stop-opacity=".55"/><stop offset=".55" stop-color="#c7d9b9" stop-opacity=".25"/><stop offset="1" stop-color="#edf2df" stop-opacity="0"/></radialGradient>
+ <pattern id="grid" width="40" height="40" patternUnits="userSpaceOnUse"><path d="M40 0H0V40" fill="none" stroke="#b9d1d5" stroke-width="1" opacity=".48"/></pattern>
+ <pattern id="terrainGrain" width="22" height="22" patternUnits="userSpaceOnUse"><circle cx="4" cy="5" r=".8" fill="#7e9d85" opacity=".16"/><circle cx="16" cy="15" r=".7" fill="#7e9d85" opacity=".12"/></pattern>
+ <clipPath id="czClip"><path id="czClipPath" d="M115 125 L140 80 L210 65 L280 72 L350 50 L420 62 L480 48 L535 70 L600 80 L650 115 L700 165 L685 215 L720 250 L680 300 L650 340 L620 380 L570 405 L520 420 L470 455 L420 445 L370 470 L320 450 L270 460 L225 430 L190 400 L160 360 L125 320 L95 270 L80 220 Z"/></clipPath>
+ <g id="contourSet" fill="none" stroke="#8ca88b" stroke-width="1.15" opacity=".34">
+  <path d="M-30 90 C60 10 150 20 210 78 S360 150 440 78 610 5 830 90"/>
+  <path d="M-40 110 C55 32 150 43 205 96 S360 170 445 100 625 28 840 112"/>
+  <path d="M-30 135 C55 62 145 65 198 116 S360 194 450 125 630 58 830 142"/>
+  <path d="M-30 310 C60 230 140 238 220 292 S370 365 460 300 650 230 840 310"/>
+  <path d="M-20 335 C65 258 150 265 225 318 S370 390 465 325 650 255 830 335"/>
+  <path d="M-30 475 C55 395 150 405 225 455 S370 520 470 455 650 390 840 470"/>
+  <path d="M60 -30 C0 60 40 140 105 190 S180 300 110 390 40 500 100 590"/>
+  <path d="M85 -30 C25 60 65 145 130 195 S205 305 135 395 65 500 125 590"/>
+  <path d="M710 -30 C640 65 680 145 745 195 S820 305 750 395 680 500 740 590"/>
+ </g>
+</defs>
+<rect width="800" height="560" fill="url(#terrainBg)"/>
+<g opacity=".85">
+ <ellipse cx="115" cy="115" rx="210" ry="135" fill="url(#hillshade)"/>
+ <ellipse cx="690" cy="155" rx="205" ry="150" fill="url(#hillshade)"/>
+ <ellipse cx="120" cy="450" rx="220" ry="145" fill="url(#hillshade)"/>
+ <ellipse cx="690" cy="445" rx="230" ry="145" fill="url(#hillshade)"/>
+ <ellipse cx="405" cy="285" rx="300" ry="205" fill="url(#hillshade)" opacity=".4"/>
+</g>
+<use href="#contourSet"/>
+<rect width="800" height="560" fill="url(#grid)"/>
+<g fill="#668295" font-size="12" opacity=".8"><text x="26" y="35">ZÁPAD</text><text x="700" y="35">VÝCHOD</text><text x="400" y="25" text-anchor="middle">SEVER</text><text x="400" y="545" text-anchor="middle">JIH</text></g>
+<path id="czLand" d="M115 125 L140 80 L210 65 L280 72 L350 50 L420 62 L480 48 L535 70 L600 80 L650 115 L700 165 L685 215 L720 250 L680 300 L650 340 L620 380 L570 405 L520 420 L470 455 L420 445 L370 470 L320 450 L270 460 L225 430 L190 400 L160 360 L125 320 L95 270 L80 220 Z" fill="url(#land)" stroke="#477f83" stroke-width="3.2" stroke-linejoin="round"/>
+<g clip-path="url(#czClip)">
+ <rect x="70" y="40" width="660" height="440" fill="url(#terrainGrain)" opacity=".7"/>
+ <ellipse cx="155" cy="155" rx="150" ry="95" fill="url(#hillshade)"/>
+ <ellipse cx="625" cy="165" rx="125" ry="100" fill="url(#hillshade)"/>
+ <ellipse cx="180" cy="390" rx="145" ry="95" fill="url(#hillshade)"/>
+ <ellipse cx="610" cy="375" rx="140" ry="100" fill="url(#hillshade)"/>
+ <ellipse cx="400" cy="260" rx="180" ry="125" fill="url(#hillshade)" opacity=".45"/>
+ <use href="#contourSet" opacity=".72"/>
+ <g fill="none" stroke="#7fa7a4" stroke-width="1.4" opacity=".52">
+  <path d="M105 160 Q205 105 280 160 T455 155 T690 190"/>
+  <path d="M95 178 Q205 124 282 180 T455 175 T700 210"/>
+  <path d="M105 285 Q205 235 290 285 T475 280 T690 300"/>
+  <path d="M115 305 Q210 255 295 305 T480 300 T680 320"/>
+  <path d="M145 380 Q245 335 335 380 T520 375 T660 395"/>
+  <path d="M150 400 Q250 355 340 400 T525 395 T650 415"/>
+ </g>
+</g>
+<g id="regionShapes"></g>
+<g id="weatherLayer" clip-path="url(#czClip)"></g>
+<g id="windFlowLayer" clip-path="url(#czClip)" aria-label="Animované vzdušné proudění"></g>
+<g id="cityLayer"></g><g id="stationLayer"></g>
+<g fill="#456174" font-size="13" font-weight="700"><text x="240" y="130">ČESKÁ REPUBLIKA</text></g>
+<g id="regionLabels" fill="#648091" font-size="11" text-anchor="middle" opacity=".85">
+ <text x="180" y="220">Čechy</text><text x="420" y="290">Vysočina</text><text x="590" y="250">Morava</text><text x="620" y="360">Slezsko</text>
+</g>
+</svg>
+</div>
+<div class="controls" id="layerControls">
+<button data-layer="temperature" aria-pressed="true">🌡️ Teplota</button>
+<button data-layer="wind" aria-pressed="true">💨 Vítr</button>
+ <button data-layer="flow" aria-pressed="true">🌬️ Proudění</button>
+<button data-layer="precipitation" aria-pressed="false">🌧️ Srážky</button>
+<button data-layer="cities" aria-pressed="true">📍 Města</button><button data-layer="stations" aria-pressed="true">📡 Stanice ČHMÚ</button>
+</div>
+<div class="legend"><span><i class="dot" style="background:#248eaa"></i>mráz</span><span><i class="dot" style="background:#48b98a"></i>mírné teploty</span><span><i class="dot" style="background:#f0a33d"></i>teplo</span><span>Šipky znázorňují směr větru</span></div>
+<div class="legend" id="windFlowStatus" aria-live="polite"><span>🌬️ ATMOSPHERIC FLOW X-5 · připraveno k načtení dat větru</span><span>Směr a rychlost částic vycházejí z předpovědi vybraného modelu.</span></div>
+<div class="legend" aria-label="Aktuálnost měření ČHMÚ"><span><i class="dot" style="background:#15966b"></i>ČHMÚ čerstvé · do 90 min</span><span><i class="dot" style="background:#e3a32b"></i>opožděné · do 6 h</span><span><i class="dot" style="background:#c94b4b"></i>starší · nad 6 h</span><span><i class="dot" style="background:#64748b"></i>čas neznámý</span></div>
+<div class="controls"><button id="prev">◀ −1 h</button><button id="play">▶ Přehrávat</button><button id="next">+1 h ▶</button><input id="hour" type="range" min="0" max="47" value="0" aria-label="Čas předpovědi"><strong id="hourLabel">—</strong></div>
+<p class="note" id="mapDataNote">Předpověď počasí X-5 v přehledné vektorové mapě. Krajské hranice: Natural Earth 1:10m (zjednodušené pro měřítko celé ČR; nejde o katastrální ani právní podklad).</p>
+</section>
+<section class="card"><div class="tag">ANALYTIKA VĚTRU · 10 M</div><h2 style="font-size:18px;margin:2px 0 5px">Vítr podle 14 krajů</h2><p class="note" style="margin-bottom:10px">Průměrná a maximální rychlost a převládající směr z bodů předpovědní mřížky; pokud kraj nemá žádný bod, použije se označený reprezentativní městský bod. Hodnoty se aktualizují s časovou osou.</p><div id="regionWindStats" class="region-grid" aria-live="polite"><div class="note">Čekám na data větru…</div></div><p class="note" style="margin-top:9px">Jde o prostorový přehled předpovědi větru v 10 m, nikoliv o přímé měření v každém místě kraje. Počet bodů se u krajů liší podle rozlišení mřížky; náhradní městský bod je vždy výslovně označen.</p></section>
+<section class="card"><h2 style="font-size:17px;margin:0 0 9px">Počasí ve vybraných městech</h2><div id="cityCards" class="city-grid">Čekám na data…</div></section>
+<section class="card"><p class="note">Zdroj předpovědi: Open-Meteo API. Krajské hranice: Natural Earth 1:10m, veřejná doména, přes PiSpace Maps. Data se načítají přímo; mapa nevyžaduje mapové dlaždice ani MapLibre.</p></section>
+</main>
+<script>
+(()=>{
+"use strict";
+const cities=[
+{name:"Praha",lat:50.0755,lon:14.4378},{name:"Most",lat:50.503,lon:13.636},
+{name:"Ústí nad Labem",lat:50.661,lon:14.032},{name:"Chomutov",lat:50.46,lon:13.417},
+{name:"Liberec",lat:50.767,lon:15.056},{name:"Karlovy Vary",lat:50.231,lon:12.871},
+{name:"Plzeň",lat:49.738,lon:13.373},{name:"České Budějovice",lat:48.975,lon:14.48},
+{name:"Jihlava",lat:49.396,lon:15.591},{name:"Hradec Králové",lat:50.21,lon:15.832},
+{name:"Pardubice",lat:50.034,lon:15.781},{name:"Brno",lat:49.195,lon:16.608},
+{name:"Olomouc",lat:49.593,lon:17.25},{name:"Ostrava",lat:49.82,lon:18.262},
+{name:"Zlín",lat:49.224,lon:17.662}
+];
+const $=id=>document.getElementById(id),svgNS="http://www.w3.org/2000/svg";
+const layers={temperature:true,wind:true,flow:true,precipitation:false,cities:true,stations:true};
+let rows=[],times=[],hour=0,timer=0,regionsLoaded=false,stations=[],selectedModel="openmeteo",pendingTime=null,flowParticles=[],flowFrame=0,flowLastFrame=0,flowGrid=[],flowCountryPolygons=[],flowRegionFeatures=[],flowEnabled=true;
+function xy(lat,lon){return {x:80+(lon-12.0)/(18.9-12.0)*640,y:48+(51.15-lat)/(51.15-48.5)*430}}
+function el(tag,attrs,parent){const n=document.createElementNS(svgNS,tag);Object.entries(attrs||{}).forEach(([k,v])=>n.setAttribute(k,String(v)));(parent||$("weatherLayer")).appendChild(n);return n}
+function tempColor(t){return t<0?"#238eaa":t<8?"#48b98a":t<18?"#f0b34c":"#e8793e"}
+function value(row,key,i){const a=row?.hourly?.[key];return Array.isArray(a)&&Number.isFinite(+a[i])?+a[i]:0}
+function polygonPath(ring){return ring.map((p,i)=>{const q=xy(p[1],p[0]);return (i?"L":"M")+q.x.toFixed(1)+" "+q.y.toFixed(1)}).join(" ")+" Z"}
+function geometryPath(geometry){const polys=geometry.type==="Polygon"?[geometry.coordinates]:geometry.type==="MultiPolygon"?geometry.coordinates:[];return polys.map(poly=>poly.map(polygonPath).join(" ")).join(" ")}
+function drawRegions(geo){
+ flowRegionFeatures=geo.features||[];
+ const shapeGroup=$("regionShapes"),labels=$("regionLabels"),clip=$("czClipPath");shapeGroup.replaceChildren();labels.replaceChildren();
+ const colors=["#e4efd9","#dcebd9","#e7efd9","#d9e9dc","#e8eedc","#dcebdc","#e5efdf","#d7e8dc","#e4edda","#dcebdc","#e7efdf","#d8e9dc","#e4efdc","#dcebdd"],paths=[];flowCountryPolygons=[];
+ (geo.features||[]).forEach((feature,index)=>{
+  const d=geometryPath(feature.geometry);if(!d)return;paths.push(d);const sourcePolys=feature.geometry.type==="Polygon"?[feature.geometry.coordinates]:feature.geometry.type==="MultiPolygon"?feature.geometry.coordinates:[];sourcePolys.forEach(poly=>{if(poly[0]?.length>3)flowCountryPolygons.push(poly[0].map(c=>xy(c[1],c[0])))});
+  const props=feature.properties||{},name=props.name_local||props.name||"Kraj";
+  el("path",{d,fill:colors[index%colors.length],stroke:"#fff","stroke-width":2.2,"stroke-linejoin":"round"},shapeGroup);
+  const lon=Number(props.longitude),lat=Number(props.latitude);
+  if(Number.isFinite(lon)&&Number.isFinite(lat)){const p=xy(lat,lon),t=el("text",{x:p.x,y:p.y,"font-size":9,"font-weight":700,"text-anchor":"middle",fill:"#496879",stroke:"#fff","stroke-width":2.6,"paint-order":"stroke"},labels);t.textContent=name.replace(" kraj","").replace("kraj ","");}
+ });
+ if(paths.length!==14)throw Error("Nebylo vykresleno všech 14 krajů");
+ clip.setAttribute("d",paths.join(" "));$("czLand").setAttribute("d",paths.join(" "));$("czLand").setAttribute("fill","none");$("czLand").setAttribute("stroke","#2d7893");$("czLand").setAttribute("stroke-width","3");regionsLoaded=true;
+}
+async function loadRegions(){
+ const url="data/cz-regions-simplified.geojson";
+ const response=await fetch(url,{mode:"cors",cache:"force-cache"});if(!response.ok)throw Error("hranice HTTP "+response.status);
+ const geo=await response.json();if(!Array.isArray(geo.features)||geo.features.length!==14)throw Error("Zdroj neobsahuje 14 krajů");drawRegions(geo);
+}
+const gridLats=[48.65,49.05,49.45,49.85,50.25,50.65,51.05],gridLons=[12.25,12.95,13.65,14.35,15.05,15.75,16.45,17.15,17.85,18.55];
+const gridPoints=gridLats.flatMap(lat=>gridLons.map(lon=>({lat,lon})));
+function flowVectorAt(x,y){
+ const lon=12+(x-80)/640*(18.9-12),lat=51.15-(y-48)/430*(51.15-48.5);
+ const near=flowGrid.map(g=>{const a=g.lat-lat,b=(g.lon-lon)*Math.cos(lat*Math.PI/180),d2=a*a+b*b,sp=Number(g.speed),dir=Number(g.direction);if(!Number.isFinite(sp)||!Number.isFinite(dir))return null;const rad=((dir+180)%360)*Math.PI/180;return {d2,u:Math.sin(rad)*sp,v:-Math.cos(rad)*sp}}).filter(Boolean).sort((a,b)=>a.d2-b.d2).slice(0,6);
+ if(!near.length)return null;let wsum=0,u=0,v=0;near.forEach(q=>{const w=1/Math.pow(Math.max(q.d2,.00002),1.15);wsum+=w;u+=q.u*w;v+=q.v*w});u/=wsum;v/=wsum;return {u,v,speed:Math.hypot(u,v)};
+}
+function flowPointInside(x,y){
+ for(const poly of flowCountryPolygons){let inside=false;for(let i=0,j=poly.length-1;i<poly.length;j=i++){const a=poly[i],b=poly[j];if(((a.y>y)!==(b.y>y))&&(x<(b.x-a.x)*(y-a.y)/(b.y-a.y)+a.x))inside=!inside;}if(inside)return true;}
+ return false;
+}
+function randomFlowPosition(){
+ for(let i=0;i<1200;i++){const x=85+Math.random()*635,y=50+Math.random()*420;if(!flowCountryPolygons.length||flowPointInside(x,y))return {x,y};}
+ return {x:400,y:260};
+}
+function seedFlowParticles(){
+ const g=$("windFlowLayer");g.replaceChildren();flowParticles=[];
+ for(let i=0;i<140;i++){
+  const tail=el("path",{d:"",fill:"none",stroke:"#087da9","stroke-width":3.6,"stroke-linecap":"round","stroke-linejoin":"round",opacity:.94},g);
+  const dot=el("circle",{cx:0,cy:0,r:3.5,fill:"#087da9",opacity:1,stroke:"#fff","stroke-width":1},g);
+  const pos=randomFlowPosition();flowParticles.push({x:pos.x,y:pos.y,age:Math.random()*.65,history:[],dot,tail});
+ }
+}
+function setFlowEnabled(enabled){flowEnabled=!!enabled;layers.flow=flowEnabled;const group=$("windFlowLayer");group.style.display=flowEnabled?"":"none";group.setAttribute("visibility",flowEnabled?"visible":"hidden");const button=document.querySelector('#layerControls [data-layer="flow"]');if(button)button.setAttribute("aria-pressed",String(flowEnabled));}
+function animateWindFlow(now){
+ if(!flowEnabled||!layers.flow||document.hidden){const group=$("windFlowLayer");group.style.display="none";group.setAttribute("visibility","hidden");flowFrame=requestAnimationFrame(animateWindFlow);return;}
+ flowFrame=requestAnimationFrame(animateWindFlow);if(now-flowLastFrame<40)return;flowLastFrame=now;
+ const active=flowEnabled&&layers.flow&&flowGrid.length>0;
+ $("windFlowLayer").style.display=active?"":"none";$("windFlowLayer").setAttribute("visibility",active?"visible":"hidden");if(!active)return;
+ flowParticles.forEach(p=>{
+  const f=flowVectorAt(p.x,p.y);
+  if(!f||f.speed<.3){p.age=1.1;}
+  else{
+   const old={x:p.x,y:p.y};
+   const scale=.16;
+   const mid=flowVectorAt(p.x+f.u*scale*.5,p.y+f.v*scale*.5)||f;
+   p.x+=mid.u*scale;p.y+=mid.v*scale;
+   p.age+=.006*(.35+f.speed/25);
+   if(!flowPointInside(p.x,p.y)){p.age=1.1;}
+   else{
+    p.history.push(old);if(p.history.length>24)p.history.shift();
+    const points=[...p.history,{x:p.x,y:p.y}];
+    let path="M"+points[0].x.toFixed(1)+" "+points[0].y.toFixed(1);
+    for(let i=1;i<points.length;i++){const a=points[i-1],b=points[i],mx=(a.x+b.x)/2,my=(a.y+b.y)/2;path+=" Q"+a.x.toFixed(1)+" "+a.y.toFixed(1)+" "+mx.toFixed(1)+" "+my.toFixed(1)}
+    const last=points[points.length-1];path+=" L"+last.x.toFixed(1)+" "+last.y.toFixed(1);p.tail.setAttribute("d",path);
+    const color=f.speed<8?"#19a7c7":f.speed<18?"#087fbd":f.speed<30?"#385bd4":"#7040bd";
+    p.tail.setAttribute("stroke",color);p.tail.setAttribute("stroke-width",String(Math.min(5.2,3.4+f.speed/18)));
+    p.dot.setAttribute("cx",p.x.toFixed(1));p.dot.setAttribute("cy",p.y.toFixed(1));p.dot.setAttribute("fill",color);
+    p.dot.setAttribute("r",String(Math.min(5,3.3+f.speed/20)));
+   }
+  }
+  if(p.age>1){const pos=randomFlowPosition();p.x=pos.x;p.y=pos.y;p.age=0;p.history=[];p.tail.setAttribute("d","");p.dot.setAttribute("cx",p.x);p.dot.setAttribute("cy",p.y);}
+ });
+}
+function updateFlowGrid(){flowGrid=gridPoints.map((p,i)=>{const row=rows[cities.length+i],sp=row?.hourly?.wind_speed_10m?.[hour],dir=row?.hourly?.wind_direction_10m?.[hour];return {lat:p.lat,lon:p.lon,speed:Number.isFinite(Number(sp))?Number(sp):NaN,direction:Number.isFinite(Number(dir))?Number(dir):NaN}});const valid=flowGrid.filter(q=>Number.isFinite(q.speed)&&Number.isFinite(q.direction)).length;$("windFlowStatus").innerHTML="<span>🌬️ ATMOSPHERIC FLOW X-5 · "+(valid?"platná data větru: "+valid+"/70 bodů":"čekám na platná data větru")+"</span><span>Směr a délka proudnic vycházejí z interpolovaného větru v 10 m nad povrchem.</span><span>Rychlost větru: 🟦 0–10 km/h · 🔵 10–25 km/h · 🟣 nad 25 km/h</span>";updateRegionWindStats()}
+
+function pointInRing(lon,lat,ring){
+ let inside=false;
+ for(let i=0,j=ring.length-1;i<ring.length;j=i++){
+  const xi=ring[i][0],yi=ring[i][1],xj=ring[j][0],yj=ring[j][1];
+  const crosses=((yi>lat)!==(yj>lat))&&(lon<(xj-xi)*(lat-yi)/(yj-yi||1e-12)+xi);
+  if(crosses)inside=!inside;
+ }
+ return inside;
+}
+function pointInRegion(lon,lat,geometry){
+ const polygons=geometry.type==="Polygon"?[geometry.coordinates]:geometry.type==="MultiPolygon"?geometry.coordinates:[];
+ return polygons.some(rings=>rings.length&&pointInRing(lon,lat,rings[0])&&!rings.slice(1).some(hole=>pointInRing(lon,lat,hole)));
+}
+function windDirectionLabel(deg){
+ if(!Number.isFinite(deg))return "—";
+ return ["S","SV","V","JV","J","JZ","Z","SZ"][Math.round(deg/45)%8];
+}
+function updateRegionWindStats(){
+ const host=$("regionWindStats");if(!host)return;
+ if(!flowRegionFeatures.length||!flowGrid.length){host.innerHTML='<div class="note">Čekám na hranice krajů a data větru…</div>';return;}
+ host.replaceChildren();
+ flowRegionFeatures.forEach(feature=>{
+  const props=feature.properties||{},name=props.name_local||props.name||"Kraj";
+  let samples=flowGrid.filter(point=>Number.isFinite(point.speed)&&Number.isFinite(point.direction)&&pointInRegion(point.lon,point.lat,feature.geometry));let fallbackSource="";
+  if(!samples.length){const citySample=cities.map((city,index)=>({city,index,point:{lat:city.lat,lon:city.lon},speed:Number(rows[index]?.hourly?.wind_speed_10m?.[hour]),direction:Number(rows[index]?.hourly?.wind_direction_10m?.[hour])})).find(q=>pointInRegion(q.point.lon,q.point.lat,feature.geometry)&&Number.isFinite(q.speed)&&Number.isFinite(q.direction));if(citySample){samples=[citySample];fallbackSource="reprezentativní městský bod: "+citySample.city.name;}}
+  const card=document.createElement("article");card.className="region-card"+(samples.length?"":" insufficient");
+  const title=document.createElement("strong");title.textContent=name;card.appendChild(title);
+  if(samples.length){
+   const avg=samples.reduce((a,q)=>a+q.speed,0)/samples.length,max=Math.max(...samples.map(q=>q.speed));
+   const u=samples.reduce((a,q)=>a-Math.sin(q.direction*Math.PI/180)*q.speed,0)/samples.length;
+   const v=samples.reduce((a,q)=>a-Math.cos(q.direction*Math.PI/180)*q.speed,0)/samples.length;
+   const dir=(Math.atan2(-u,-v)*180/Math.PI+360)%360;
+   const main=document.createElement("div");main.className="region-main";main.textContent=avg.toFixed(1)+" km/h";card.appendChild(main);
+   const detail=document.createElement("div");detail.textContent="Převládající směr: "+windDirectionLabel(dir)+" · "+Math.round(dir)+"°";card.appendChild(detail);
+   const small=document.createElement("small");small.textContent=fallbackSource?"Zdroj: "+fallbackSource:"Maximum: "+max.toFixed(1)+" km/h · datové body: "+samples.length;card.appendChild(small);
+  }else{
+   const detail=document.createElement("div");detail.textContent="Nedostatek bodů mřížky pro spolehlivý výpočet.";card.appendChild(detail);
+   const small=document.createElement("small");small.textContent="Bez odhadování hodnot mimo dostupná data.";card.appendChild(small);
+  }
+  host.appendChild(card);
+ });
+}
+
+function render(){
+ const weather=$("weatherLayer"),cityLayer=$("cityLayer"),stationLayer=$("stationLayer");weather.replaceChildren();cityLayer.replaceChildren();stationLayer.replaceChildren();
+ const current=cities.map((c,n)=>({city:c,row:rows[n],p:xy(c.lat,c.lon),temp:value(rows[n],"temperature_2m",hour),wind:value(rows[n],"wind_speed_10m",hour),direction:(value(rows[n],"wind_direction_10m",hour)+180)%360,rain:value(rows[n],"rain",hour),snow:value(rows[n],"snowfall",hour),precip:value(rows[n],"precipitation",hour)}));updateFlowGrid();
+ if(layers.stations){
+  stations.forEach(st=>{
+   if(!Number.isFinite(st.lat)||!Number.isFinite(st.lon)||st.lon<12||st.lon>19||st.lat<48||st.lat>52)return;
+   const p=xy(st.lat,st.lon),status=st.freshness_status||"unknown",color=status==="fresh"?"#15966b":status==="delayed"?"#e3a32b":status==="stale"?"#c94b4b":"#64748b";
+   const c=el("circle",{cx:p.x,cy:p.y,r:3.2,fill:color,stroke:"#fff","stroke-width":1.2,opacity:.92},stationLayer);
+   const title=document.createElementNS(svgNS,"title");title.textContent=st.name+" · ČHMÚ · "+(st.observed_utc||"čas neznámý");c.appendChild(title);
+  });
+ }
+ current.forEach(q=>{
+  if(layers.temperature){el("circle",{cx:q.p.x,cy:q.p.y,r:22,fill:tempColor(q.temp),opacity:.82,stroke:"#fff", "stroke-width":2},weather);el("text",{x:q.p.x,y:q.p.y+4,"text-anchor":"middle","font-size":12,"font-weight":800,fill:"#fff"},weather).textContent=(q.temp>0?"+":"")+q.temp.toFixed(0)+"°";}
+  if(layers.precipitation&&q.precip>.05){el("circle",{cx:q.p.x,cy:q.p.y,r:Math.min(28,9+q.precip*4),fill:q.snow>q.rain?"#8bdcf5":"#258bd2",opacity:.42,stroke:q.snow>q.rain?"#4aa9d3":"#1475ba","stroke-width":2},weather);}
+  if(layers.wind&&q.wind>.5){const len=19+Math.min(18,q.wind*.6),a=q.direction*Math.PI/180,dx=Math.sin(a)*len,dy=-Math.cos(a)*len;el("line",{x1:q.p.x-dx*.5,y1:q.p.y-dy*.5,x2:q.p.x+dx*.5,y2:q.p.y+dy*.5,stroke:"#087da9","stroke-width":3,"stroke-linecap":"round"},weather);el("path",{d:"M "+(q.p.x+dx*.5)+" "+(q.p.y+dy*.5)+" l "+(-Math.sin(a-.55)*9)+" "+(Math.cos(a-.55)*9)+" l "+(Math.sin(a+.55)*9-Math.sin(a-.55)*9)+" "+(-Math.cos(a+.55)*9+Math.cos(a-.55)*9)+" Z",fill:"#f3bd43",stroke:"#075b80","stroke-width":1},weather);}
+  if(layers.cities){el("circle",{cx:q.p.x,cy:q.p.y,r:5,fill:"#173f59",stroke:"#fff","stroke-width":2},cityLayer);const label=el("text",{x:q.p.x+8,y:q.p.y-8,"font-size":11,"font-weight":700,fill:"#17344a",stroke:"#fff","stroke-width":3,"paint-order":"stroke"},cityLayer);label.textContent=q.city.name;}
+ });
+ const avg=current.reduce((a,q)=>a+q.temp,0)/current.length,wind=current.reduce((a,q)=>a+q.wind,0)/current.length,rain=current.filter(q=>q.rain>.1).length;
+ $("avgTemp").textContent=avg.toFixed(1)+" °C";$("avgWind").textContent=wind.toFixed(1)+" km/h";$("rainCount").textContent=rain+" / "+cities.length;
+ const dt=times[hour]?new Date(times[hour]):new Date();$("validTime").textContent=dt.toLocaleString("cs-CZ",{day:"2-digit",month:"2-digit",hour:"2-digit",minute:"2-digit"});
+ $("hourLabel").textContent=dt.toLocaleString("cs-CZ",{weekday:"short",hour:"2-digit",minute:"2-digit"});
+ $("cityCards").innerHTML=current.map(q=>'<div class="city"><strong>'+q.city.name+'</strong>'+q.temp.toFixed(1)+' °C · vítr '+q.wind.toFixed(0)+' km/h<br>srážky '+q.rain.toFixed(1)+' mm/h</div>').join("");
+}
+function setHour(n){hour=Math.max(0,Math.min(times.length-1,n));$("hour").value=String(hour);render();notifyParent({hourTime:times[hour]||null})}
+function stop(){if(timer)clearInterval(timer);timer=0;$("play").textContent="▶ Přehrávat"}
+async function load(){
+ try{
+ $("status").textContent="Načítám data Open-Meteo…";
+ const allPoints=[...cities,...gridPoints],lat=allPoints.map(c=>c.lat).join(","),lon=allPoints.map(c=>c.lon).join(",");
+ const endpoint=selectedModel==="ecmwf"?"https://api.open-meteo.com/v1/ecmwf?":"https://api.open-meteo.com/v1/forecast?";
+ const url=endpoint+"latitude="+lat+"&longitude="+lon+"&hourly=temperature_2m,precipitation,rain,snowfall,wind_speed_10m,wind_direction_10m&forecast_days=2&timezone=Europe%2FPrague";
+ const response=await fetch(url);if(!response.ok)throw Error("HTTP "+response.status);
+ const data=await response.json();rows=Array.isArray(data)?data:[data];times=rows[0]?.hourly?.time||[];
+ if(!times.length)throw Error("Poskytovatel nevrátil hodinovou předpověď.");
+ $("hour").max=String(times.length-1);hour=0;render();$("status").textContent="Data načtena · "+(selectedModel==="ecmwf"?"ECMWF IFS":"Open-Meteo")+" · "+new Date().toLocaleTimeString("cs-CZ");
+ if(pendingTime){const nearest=times.reduce((best,t,i)=>Math.abs(Date.parse(t)-Date.parse(pendingTime))<Math.abs(Date.parse(times[best])-Date.parse(pendingTime))?i:best,0);setHour(nearest);pendingTime=null;}
+ }catch(e){$("status").textContent="Data se nepodařilo načíst: "+e.message;}
+}
+$("hour").addEventListener("input",e=>{stop();setHour(+e.target.value)});
+$("prev").addEventListener("click",()=>{stop();setHour(hour-1)});
+$("next").addEventListener("click",()=>{stop();setHour(hour+1)});
+$("play").addEventListener("click",()=>{if(timer){stop();return}if(!times.length)return;$("play").textContent="Ⅱ Pozastavit";timer=setInterval(()=>{if(hour>=times.length-1){stop();return}setHour(hour+1)},1100)});
+$("layerControls").addEventListener("click",e=>{const b=e.target.closest("button[data-layer]");if(!b)return;const k=b.dataset.layer;if(k==="flow"){setFlowEnabled(!flowEnabled);notifyParent({layers:{...layers,flow:flowEnabled}});return;}layers[k]=!layers[k];b.setAttribute("aria-pressed",String(layers[k]));render();notifyParent({layers:{...layers}})});
+async function loadStations(){
+ try{
+  const r=await fetch("./data/chmi-stations-latest.json",{cache:"no-store"});if(!r.ok)throw Error("HTTP "+r.status);
+  const d=await r.json();stations=(d.stations||[]).map(st=>{
+   const m=st.measurements||{},temp=m.T?.value;
+   const age=st.observed_utc?Math.max(0,(Date.now()-Date.parse(st.observed_utc))/60000):Infinity;
+   const freshness_status=age<=90?"fresh":age<=360?"delayed":Number.isFinite(age)?"stale":"unknown";
+   return {...st,temperature_c:Number.isFinite(+temp)?+temp:null,freshness_status};
+  });
+  $("stationStatus").textContent="ČHMÚ stanice: "+stations.length+" · "+(d.fresh_observation_station_count??"—")+" čerstvých měření";
+  render();
+ }catch(e){$("stationStatus").textContent="ČHMÚ stanice nedostupné · "+e.message}
+}
+$("forecastModel").addEventListener("change",e=>{selectedModel=e.target.value;load();notifyParent({model:selectedModel})});
+$("refresh").addEventListener("click",()=>{load();loadStations()});
+window.addEventListener("message",e=>{
+ const d=e.data;if(!d||d.type!=="X5_WEATHER_SYNC")return;
+ applyingParentSync=true;
+ try{
+  if(d.model&&d.model!==selectedModel){selectedModel=d.model;$("forecastModel").value=selectedModel;load()}
+  if(d.layers){Object.keys(layers).forEach(k=>{if(typeof d.layers[k]==="boolean")layers[k]=d.layers[k]});if(typeof d.layers.flow==="boolean")setFlowEnabled(d.layers.flow);document.querySelectorAll("#layerControls [data-layer]").forEach(b=>b.setAttribute("aria-pressed",String(!!layers[b.dataset.layer])));render()}
+  if(d.hourTime){if(times.length){const idx=times.reduce((best,t,i)=>Math.abs(Date.parse(t)-Date.parse(d.hourTime))<Math.abs(Date.parse(times[best])-Date.parse(d.hourTime))?i:best,0);setHour(idx)}else pendingTime=d.hourTime}
+ }finally{applyingParentSync=false}
+});
+loadRegions().then(()=>{$("status").textContent+=" · hranice 14 krajů načteny";seedFlowParticles();}).catch(e=>{$("status").textContent+=" · schematické hranice (zdroj krajů nedostupný)";console.warn("Načtení hranic krajů:",e);seedFlowParticles()});
+requestAnimationFrame(animateWindFlow);load();loadStations();setInterval(load,30*60*1000);setInterval(loadStations,15*60*1000);
+let applyingParentSync=false;
+function notifyParent(patch){if(window.parent!==window&&!applyingParentSync)window.parent.postMessage({type:"X5_VECTOR_USER_SYNC",...patch},"*")}
+function reportFrameHeight(){if(window.parent!==window)window.parent.postMessage({type:"X5_MAP_RESIZE",height:Math.ceil(document.documentElement.scrollHeight)},"*")}
+if(window.parent!==window){new ResizeObserver(()=>reportFrameHeight()).observe(document.body);window.addEventListener("load",()=>setTimeout(reportFrameHeight,80));setTimeout(reportFrameHeight,250);}
+})();
+</script>
+</body></html>
