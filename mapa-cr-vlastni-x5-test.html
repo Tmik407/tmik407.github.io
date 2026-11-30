@@ -139,7 +139,7 @@ const $=id=>document.getElementById(id),svgNS="http://www.w3.org/2000/svg";
 const layers={temperature:true,wind:true,flow:true,precipitation:false,cities:true,stations:true};
 let rows=[],times=[],hour=0,timer=0,regionsLoaded=false,stations=[],selectedModel="openmeteo",pendingTime=null,flowParticles=[],flowFrame=0,flowLastFrame=0,flowGrid=[],flowCountryPolygons=[],flowRegionFeatures=[],flowEnabled=true;
 const MAP_BOUNDS={west:12.0905752,east:18.859112,south:48.5518081,north:51.0553384,left:80,top:76,width:640,meanLat:49.80357325*Math.PI/180};
-function xy(lat,lon){const x=MAP_BOUNDS.left+(lon-MAP_BOUNDS.west)/(MAP_BOUNDS.east-MAP_BOUNDS.west)*MAP_BOUNDS.width;const y=MAP_BOUNDS.top+(MAP_BOUNDS.north-lat)*(MAP_BOUNDS.width/((MAP_BOUNDS.east-MAP_BOUNDS.west)*Math.cos(MAP_BOUNDS.meanLat)));return {x,y}}
+function xy(lat,lon){const x=MAP_BOUNDS.left+(lon-MAP_BOUNDS.west)/(MAP_BOUNDS.east-MAP_BOUNDS.west)*MAP_BOUNDS.width;const y=MAP_BOUNDS.top+(MAP_BOUNDS.north-lat)*(MAP_BOUNDS.width*Math.cos(MAP_BOUNDS.meanLat)/(MAP_BOUNDS.east-MAP_BOUNDS.west));return {x,y}}
 function el(tag,attrs,parent){const n=document.createElementNS(svgNS,tag);Object.entries(attrs||{}).forEach(([k,v])=>n.setAttribute(k,String(v)));(parent||$("weatherLayer")).appendChild(n);return n}
 function tempColor(t){return t<0?"#238eaa":t<8?"#48b98a":t<18?"#f0b34c":"#e8793e"}
 function value(row,key,i){const a=row?.hourly?.[key];return Array.isArray(a)&&Number.isFinite(+a[i])?+a[i]:0}
@@ -167,7 +167,7 @@ async function loadRegions(){
 const gridLats=[48.65,49.05,49.45,49.85,50.25,50.65,51.05],gridLons=[12.25,12.95,13.65,14.35,15.05,15.75,16.45,17.15,17.85,18.55];
 const gridPoints=gridLats.flatMap(lat=>gridLons.map(lon=>({lat,lon})));
 function flowVectorAt(x,y){
- const lon=MAP_BOUNDS.west+(x-MAP_BOUNDS.left)/MAP_BOUNDS.width*(MAP_BOUNDS.east-MAP_BOUNDS.west),lat=MAP_BOUNDS.north-(y-MAP_BOUNDS.top)*(MAP_BOUNDS.east-MAP_BOUNDS.west)*Math.cos(MAP_BOUNDS.meanLat)/MAP_BOUNDS.width;
+ const lon=MAP_BOUNDS.west+(x-MAP_BOUNDS.left)/MAP_BOUNDS.width*(MAP_BOUNDS.east-MAP_BOUNDS.west),lat=MAP_BOUNDS.north-(y-MAP_BOUNDS.top)*(MAP_BOUNDS.east-MAP_BOUNDS.west)/(MAP_BOUNDS.width*Math.cos(MAP_BOUNDS.meanLat));
  const near=flowGrid.map(g=>{const a=g.lat-lat,b=(g.lon-lon)*Math.cos(lat*Math.PI/180),d2=a*a+b*b,sp=Number(g.speed),dir=Number(g.direction);if(!Number.isFinite(sp)||!Number.isFinite(dir))return null;const rad=((dir+180)%360)*Math.PI/180;return {d2,u:Math.sin(rad)*sp,v:-Math.cos(rad)*sp}}).filter(Boolean).sort((a,b)=>a.d2-b.d2).slice(0,6);
  if(!near.length)return null;let wsum=0,u=0,v=0;near.forEach(q=>{const w=1/Math.pow(Math.max(q.d2,.00002),1.15);wsum+=w;u+=q.u*w;v+=q.v*w});u/=wsum;v/=wsum;return {u,v,speed:Math.hypot(u,v)};
 }
