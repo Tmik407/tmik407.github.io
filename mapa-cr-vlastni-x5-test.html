@@ -116,11 +116,11 @@ input[type=range]{flex:1;min-width:160px;accent-color:#087da9}
 <div class="legend" id="windFlowStatus" aria-live="polite"><span>🌬️ ATMOSPHERIC FLOW X-5 · připraveno k načtení dat větru</span><span>Směr a rychlost částic vycházejí z předpovědi vybraného modelu.</span></div>
 <div class="legend" aria-label="Aktuálnost měření ČHMÚ"><span><i class="dot" style="background:#15966b"></i>ČHMÚ čerstvé · do 90 min</span><span><i class="dot" style="background:#e3a32b"></i>opožděné · do 6 h</span><span><i class="dot" style="background:#c94b4b"></i>starší · nad 6 h</span><span><i class="dot" style="background:#64748b"></i>čas neznámý</span></div>
 <div class="controls"><button id="prev">◀ −1 h</button><button id="play">▶ Přehrávat</button><button id="next">+1 h ▶</button><input id="hour" type="range" min="0" max="47" value="0" aria-label="Čas předpovědi"><strong id="hourLabel">—</strong></div>
-<p class="note" id="mapDataNote">Předpověď počasí X-5 v přehledné vektorové mapě. Krajské hranice: Natural Earth 1:10m (zjednodušené pro měřítko celé ČR; nejde o katastrální ani právní podklad).</p>
+<p class="note" id="mapDataNote">Předpověď počasí X-5 v přehledné vektorové mapě. Hranice 14 krajů: geografická data GeoJSON, zobrazení přizpůsobeno poměru stran České republiky; nejde o katastrální ani právní podklad.</p>
 </section>
 <section class="card"><div class="tag">ANALYTIKA VĚTRU · 10 M</div><h2 style="font-size:18px;margin:2px 0 5px">Vítr podle 14 krajů</h2><p class="note" style="margin-bottom:10px">Průměrná a maximální rychlost a převládající směr z bodů předpovědní mřížky; pokud kraj nemá žádný bod, použije se označený reprezentativní městský bod. Hodnoty se aktualizují s časovou osou.</p><div id="regionWindStats" class="region-grid" aria-live="polite"><div class="note">Čekám na data větru…</div></div><p class="note" style="margin-top:9px">Jde o prostorový přehled předpovědi větru v 10 m, nikoliv o přímé měření v každém místě kraje. Počet bodů se u krajů liší podle rozlišení mřížky; náhradní městský bod je vždy výslovně označen.</p></section>
 <section class="card"><h2 style="font-size:17px;margin:0 0 9px">Počasí ve vybraných městech</h2><div id="cityCards" class="city-grid">Čekám na data…</div></section>
-<section class="card"><p class="note">Zdroj předpovědi: Open-Meteo API. Krajské hranice: Natural Earth 1:10m, veřejná doména, přes PiSpace Maps. Data se načítají přímo; mapa nevyžaduje mapové dlaždice ani MapLibre.</p></section>
+<section class="card"><p class="note">Zdroj předpovědi: Open-Meteo API. Krajské hranice: zjednodušená geografická geometrie GeoJSON pro 14 krajů. Data se načítají přímo; mapa nevyžaduje mapové dlaždice ani MapLibre.</p></section>
 </main>
 <script>
 (()=>{
@@ -138,7 +138,7 @@ const cities=[
 const $=id=>document.getElementById(id),svgNS="http://www.w3.org/2000/svg";
 const layers={temperature:true,wind:true,flow:true,precipitation:false,cities:true,stations:true};
 let rows=[],times=[],hour=0,timer=0,regionsLoaded=false,stations=[],selectedModel="openmeteo",pendingTime=null,flowParticles=[],flowFrame=0,flowLastFrame=0,flowGrid=[],flowCountryPolygons=[],flowRegionFeatures=[],flowEnabled=true;
-function xy(lat,lon){return {x:80+(lon-12.0)/(18.9-12.0)*640,y:48+(51.15-lat)/(51.15-48.5)*430}}
+function xy(lat,lon){const meanLat=49.85*Math.PI/180;return {x:80+(lon-12.0)/(18.9-12.0)*640,y:72+(51.15-lat)/(51.15-48.5)*(640*(18.9-12.0)/(51.15-48.5)*Math.cos(meanLat)/640)}}
 function el(tag,attrs,parent){const n=document.createElementNS(svgNS,tag);Object.entries(attrs||{}).forEach(([k,v])=>n.setAttribute(k,String(v)));(parent||$("weatherLayer")).appendChild(n);return n}
 function tempColor(t){return t<0?"#238eaa":t<8?"#48b98a":t<18?"#f0b34c":"#e8793e"}
 function value(row,key,i){const a=row?.hourly?.[key];return Array.isArray(a)&&Number.isFinite(+a[i])?+a[i]:0}
@@ -147,16 +147,35 @@ function geometryPath(geometry){const polys=geometry.type==="Polygon"?[geometry.
 function drawRegions(geo){
  flowRegionFeatures=geo.features||[];
  const shapeGroup=$("regionShapes"),labels=$("regionLabels"),clip=$("czClipPath");shapeGroup.replaceChildren();labels.replaceChildren();
- const colors=["#e4efd9","#dcebd9","#e7efd9","#d9e9dc","#e8eedc","#dcebdc","#e5efdf","#d7e8dc","#e4edda","#dcebdc","#e7efdf","#d8e9dc","#e4efdc","#dcebdd"],paths=[];flowCountryPolygons=[];
+ const colors=["#e4efd9","#dcebd9","#e7efd9","#d9e9dc","#e8eedc","#dcebdc","#e5efdf","#d7e8dc","#e4edda","#dcebdc","#e7efdf","#d8e9dc","#e4efdc","#dcebdd"],paths=[],edgeMap=new Map();flowCountryPolygons=[];
+ const shortNames={"Hlavní město Praha":"PRAHA","Středočeský kraj":"STŘEDOČ.","Jihočeský kraj":"JIHOČ.","Plzeňský kraj":"PLZEŇ.","Karlovarský kraj":"KARLOV.","Ústecký kraj":"ÚSTECKÝ","Liberecký kraj":"LIBEREC.","Královéhradecký kraj":"KRÁLOVÉHR.","Pardubický kraj":"PARDUB.","Kraj Vysočina":"VYSOČINA","Jihomoravský kraj":"JIHOMOR.","Olomoucký kraj":"OLOM.","Zlínský kraj":"ZLÍNSKÝ","Moravskoslezský kraj":"MORAVSKO."};
+ const labelOffsets={"Hlavní město Praha":[-18,-16],"Středočeský kraj":[8,-8],"Jihočeský kraj":[-4,12],"Plzeňský kraj":[-2,12],"Karlovarský kraj":[-2,-12],"Ústecký kraj":[-8,14],"Liberecký kraj":[15,-8],"Královéhradecký kraj":[12,-12],"Pardubický kraj":[18,10],"Kraj Vysočina":[-4,14],"Jihomoravský kraj":[-6,14],"Olomoucký kraj":[-14,-12],"Zlínský kraj":[-12,14],"Moravskoslezský kraj":[16,-12]};
  (geo.features||[]).forEach((feature,index)=>{
-  const d=geometryPath(feature.geometry);if(!d)return;paths.push(d);const sourcePolys=feature.geometry.type==="Polygon"?[feature.geometry.coordinates]:feature.geometry.type==="MultiPolygon"?feature.geometry.coordinates:[];sourcePolys.forEach(poly=>{if(poly[0]?.length>3)flowCountryPolygons.push(poly[0].map(c=>xy(c[1],c[0])))});
+  const d=geometryPath(feature.geometry);if(!d)return;paths.push(d);
+  const sourcePolys=feature.geometry.type==="Polygon"?[feature.geometry.coordinates]:feature.geometry.type==="MultiPolygon"?feature.geometry.coordinates:[];
+  sourcePolys.forEach(poly=>{
+   if(poly[0]?.length>3){
+    flowCountryPolygons.push(poly[0].map(c=>xy(c[1],c[0])));
+    const ring=poly[0];
+    for(let i=0;i<ring.length-1;i++){
+     const a=ring[i],b=ring[i+1],ka=a[0].toFixed(5)+","+a[1].toFixed(5),kb=b[0].toFixed(5)+","+b[1].toFixed(5),key=ka<kb?ka+"|"+kb:kb+"|"+ka;
+     const item=edgeMap.get(key)||{a,b,count:0};item.count++;edgeMap.set(key,item);
+    }
+   }
+  });
   const props=feature.properties||{},name=props.name_local||props.name||"Kraj";
-  el("path",{d,fill:colors[index%colors.length],stroke:"#fff","stroke-width":2.2,"stroke-linejoin":"round"},shapeGroup);
+  el("path",{d,fill:colors[index%colors.length],stroke:"#789d99","stroke-width":1.25,"stroke-linejoin":"round","vector-effect":"non-scaling-stroke"},shapeGroup);
   const lon=Number(props.longitude),lat=Number(props.latitude);
-  if(Number.isFinite(lon)&&Number.isFinite(lat)){const p=xy(lat,lon),t=el("text",{x:p.x,y:p.y,"font-size":9,"font-weight":700,"text-anchor":"middle",fill:"#496879",stroke:"#fff","stroke-width":2.6,"paint-order":"stroke"},labels);t.textContent=name.replace(" kraj","").replace("kraj ","");}
+  if(Number.isFinite(lon)&&Number.isFinite(lat)){
+   const p=xy(lat,lon),off=labelOffsets[name]||[0,0],label=shortNames[name]||name;
+   const g=el("g",{},labels),t=el("text",{x:p.x+off[0],y:p.y+off[1],"font-size":8.5,"font-weight":800,"text-anchor":"middle","dominant-baseline":"middle",fill:"#31596a",stroke:"#fff","stroke-width":3.2,"paint-order":"stroke","letter-spacing":".15"},g);
+   t.textContent=label;
+  }
  });
  if(paths.length!==14)throw Error("Nebylo vykresleno všech 14 krajů");
- clip.setAttribute("d",paths.join(" "));$("czLand").setAttribute("d",paths.join(" "));$("czLand").setAttribute("fill","none");$("czLand").setAttribute("stroke","#2d7893");$("czLand").setAttribute("stroke-width","3");regionsLoaded=true;
+ const outer=[...edgeMap.values()].filter(e=>e.count===1).map(e=>{const a=xy(e.a[1],e.a[0]),b=xy(e.b[1],e.b[0]);return "M"+a.x.toFixed(2)+" "+a.y.toFixed(2)+"L"+b.x.toFixed(2)+" "+b.y.toFixed(2)}).join(" ");
+ if(outer)el("path",{d:outer,fill:"none",stroke:"#356f80","stroke-width":3.2,"stroke-linecap":"round","stroke-linejoin":"round","vector-effect":"non-scaling-stroke"},shapeGroup);
+ clip.setAttribute("d",paths.join(" "));$("czLand").setAttribute("d",paths.join(" "));$("czLand").setAttribute("fill","none");$("czLand").setAttribute("stroke","none");regionsLoaded=true;
 }
 async function loadRegions(){
  const url="data/cz-regions-simplified.geojson";
