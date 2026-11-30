@@ -138,7 +138,7 @@ const cities=[
 const $=id=>document.getElementById(id),svgNS="http://www.w3.org/2000/svg";
 const layers={temperature:true,wind:true,flow:true,precipitation:false,cities:true,stations:true};
 let rows=[],times=[],hour=0,timer=0,regionsLoaded=false,stations=[],selectedModel="openmeteo",pendingTime=null,flowParticles=[],flowFrame=0,flowLastFrame=0,flowGrid=[],flowCountryPolygons=[],flowRegionFeatures=[],flowEnabled=true;
-function xy(lat,lon){const meanLat=49.85*Math.PI/180;return {x:80+(lon-12.0)/(18.9-12.0)*640,y:72+(51.15-lat)/(51.15-48.5)*(640*(18.9-12.0)/(51.15-48.5)*Math.cos(meanLat)/640)}}
+function xy(lat,lon){const meanLat=49.85*Math.PI/180;return {x:80+(lon-12.0)/(18.9-12.0)*640,y:72+(51.15-lat)*(640/(18.9-12.0)/Math.cos(meanLat))}}
 function el(tag,attrs,parent){const n=document.createElementNS(svgNS,tag);Object.entries(attrs||{}).forEach(([k,v])=>n.setAttribute(k,String(v)));(parent||$("weatherLayer")).appendChild(n);return n}
 function tempColor(t){return t<0?"#238eaa":t<8?"#48b98a":t<18?"#f0b34c":"#e8793e"}
 function value(row,key,i){const a=row?.hourly?.[key];return Array.isArray(a)&&Number.isFinite(+a[i])?+a[i]:0}
