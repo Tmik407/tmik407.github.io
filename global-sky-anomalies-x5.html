@@ -1,0 +1,116 @@
+<!doctype html>
+<html lang="cs">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#101a2d">
+<meta name="robots" content="index,follow">
+<meta name="description" content="Veřejný přehled GLOBAL SKY ANOMALIES X-5 – katalog pozorování a archiv NASA/JPL.">
+<title>GLOBAL SKY ANOMALIES X-5 | Veřejný přehled</title>
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" crossorigin="">
+<style>
+:root{color-scheme:dark;--bg:#0b1220;--panel:#131f33;--line:#293b56;--text:#eaf1fa;--muted:#a9bad0;--accent:#8bd5ff;--gold:#ffca7a;--green:#8ce0b1}
+*{box-sizing:border-box}body{margin:0;background:linear-gradient(155deg,#111d32,#080e19 65%);color:var(--text);font:15px/1.5 system-ui,Arial,sans-serif}
+.wrap{max-width:1180px;margin:auto;padding:20px 16px 42px}header{padding:25px 0 20px;border-bottom:1px solid var(--line)}
+.eyebrow{font-size:.75rem;letter-spacing:.16em;color:var(--accent);font-weight:700}h1{font-size:clamp(1.7rem,5vw,2.7rem);line-height:1.1;margin:.45rem 0}.sub,.muted{color:var(--muted)}
+.topline{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap}.pill{border:1px solid var(--line);border-radius:20px;padding:5px 10px;font-size:.8rem;color:var(--green)}
+a{color:var(--accent);text-decoration:none}a:hover{text-decoration:underline}.back{display:inline-block;margin-top:12px}
+.stats{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;margin:20px 0}.panel,.stat{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:15px;min-width:0}
+.stat strong{display:block;font-size:1.7rem;overflow-wrap:anywhere}.stat span{font-size:.84rem;color:var(--muted)}
+.grid{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(260px,.7fr);gap:14px;margin:14px 0}
+h2{font-size:1.15rem;margin:0 0 12px}.section{margin-top:22px}
+#map{height:360px;border-radius:10px;background:#0a1424;overflow:hidden}.mapnote{font-size:.78rem;color:var(--muted);margin:8px 0 0}
+.health{display:flex;align-items:center;gap:9px;margin:8px 0}.dot{width:9px;height:9px;border-radius:50%;background:var(--green);flex:none}.dot.warn{background:var(--gold)}
+.big{font-size:1.1rem;font-weight:650}.controls{display:flex;gap:9px;flex-wrap:wrap;margin:12px 0}
+input,select{background:#0b1525;color:var(--text);border:1px solid var(--line);border-radius:9px;padding:11px;min-width:0;flex:1;font:inherit}
+table{width:100%;border-collapse:collapse;font-size:.88rem}th,td{text-align:left;padding:10px 8px;border-bottom:1px solid var(--line);vertical-align:top}th{color:var(--muted);font-weight:600}
+.tablewrap{overflow-x:auto}.tag{display:inline-block;border:1px solid var(--line);border-radius:8px;padding:2px 7px;font-size:.76rem;white-space:nowrap}
+.small{font-size:.8rem;color:var(--muted)}.feed{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}.feeditem{background:#0e192a;border:1px solid var(--line);border-radius:11px;padding:12px}
+.feeditem strong{display:block;margin:4px 0}.warning{border-left:3px solid var(--gold);padding:10px 12px;background:#2a241b66;color:#eadfc9;border-radius:5px;font-size:.84rem}
+footer{border-top:1px solid var(--line);margin-top:26px;padding-top:16px;color:var(--muted);font-size:.8rem}
+@media(max-width:760px){.stats{grid-template-columns:repeat(2,minmax(0,1fr))}.grid{grid-template-columns:1fr}.feed{grid-template-columns:1fr}#map{height:320px}table{min-width:620px}}
+</style>
+</head>
+<body><div class="wrap">
+<header>
+<div class="topline"><div class="eyebrow">X-5 · VEŘEJNÝ INFORMAČNÍ PANEL</div><span class="pill">● VEŘEJNÝ PŘEHLED</span></div>
+<h1>GLOBAL SKY ANOMALIES X-5</h1>
+<div class="sub">Veřejný přehled katalogu pozorování a datového archivu NASA/JPL CNEOS.</div>
+
+</header>
+<section class="stats" aria-label="Souhrnné statistiky">
+<div class="stat"><strong id="manualCount">—</strong><span>záznamy v ručním katalogu</span></div>
+<div class="stat"><strong id="nasaCount">—</strong><span>záznamy NASA/JPL v archivu</span></div>
+<div class="stat"><strong id="geoCount">—</strong><span>záznamy se souřadnicemi NASA/JPL</span></div>
+<div class="stat"><strong id="lastUpdate">—</strong><span>poslední aktualizace archivu (UTC)</span></div>
+</section>
+<div class="grid">
+<section class="panel"><h2>🌍 Mapa evidovaných poloh</h2><div id="map" aria-label="Mapa ručních pozorování a záznamů NASA/JPL"></div><p class="mapnote">Modré značky: ruční katalog · zlaté body: NASA/JPL. Poloha je převzata ze zdroje nebo přibližná.</p></section>
+<section class="panel"><h2>Stav datových zdrojů</h2>
+<div class="health"><span class="dot" id="manualDot"></span><div><b>Ruční katalog</b><div class="small" id="manualState">Načítání…</div></div></div>
+<div class="health"><span class="dot" id="nasaDot"></span><div><b>Archiv NASA/JPL</b><div class="small" id="nasaState">Načítání…</div></div></div>
+<div class="health"><span class="dot warn"></span><div><b>Automatický import</b><div class="small">Veřejný datový snímek; čas posledního importu je uveden v horní statistice.</div></div></div>
+<hr style="border:0;border-top:1px solid var(--line);margin:14px 0">
+<div class="big" id="apiVersion">API verze: —</div><p class="small" id="sourceCount">Zdrojový počet: —</p>
+<div class="warning">NASA/JPL archiv není v reálném čase ani úplný. Veřejná stránka zobrazuje publikovaný datový snímek; senzorový záznam sám o sobě nepotvrzuje příčinu události.</div>
+</section></div>
+<section class="section panel"><h2>Poslední záznamy NASA/JPL</h2><div id="nasaFeed" class="feed"><p class="muted">Načítám archiv…</p></div></section>
+<section class="section panel"><h2>Ruční katalog pozorování</h2>
+<div class="controls"><input id="filter" type="search" placeholder="Hledat událost nebo lokalitu…" aria-label="Hledat v katalogu"><select id="category" aria-label="Filtrovat kategorii"><option value="">Všechny kategorie</option></select></div>
+<div class="tablewrap"><table><thead><tr><th>Datum</th><th>Událost</th><th>Lokalita</th><th>Kategorie</th><th>Stav</th></tr></thead><tbody id="manualRows"><tr><td colspan="5">Načítám katalog…</td></tr></tbody></table></div>
+<p class="small" id="manualFoot"></p></section>
+<footer>GLOBAL SKY ANOMALIES X-5 · Náhledová stránka · Režim pouze pro čtení · Data zůstávají v soukromém repozitáři.</footer>
+</div>
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" crossorigin=""></script>
+<script>
+const $=id=>document.getElementById(id);let manual=[],nasa=[],map;
+function node(tag,text,cls){const n=document.createElement(tag);if(cls)n.className=cls;if(text!==undefined)n.textContent=text;return n}
+function setDot(id,ok){$(id).classList.toggle('warn',!ok)}
+function shortDate(value){if(!value)return '—';const d=new Date(value);return Number.isNaN(d.getTime())?value.slice(0,10):d.toLocaleDateString('cs-CZ',{timeZone:'UTC'})}
+function renderManual(){
+ const q=$('filter').value.toLocaleLowerCase('cs'),cat=$('category').value;
+ const rows=manual.filter(e=>(!cat||e.category===cat)&&(!q||[e.title,e.location,e.description].join(' ').toLocaleLowerCase('cs').includes(q)));
+ const body=$('manualRows');body.replaceChildren();
+ if(!rows.length){const tr=node('tr');const td=node('td','Pro zadaný filtr nebyl nalezen žádný záznam.');td.colSpan=5;tr.append(td);body.append(tr)}
+ rows.forEach(e=>{const tr=node('tr');[e.date,e.title,e.location,e.category,e.status].forEach((v,i)=>tr.append(node('td',v||'—',i===4?'small':'')));body.append(tr)});
+ $('manualFoot').textContent='Zobrazeno '+rows.length+' z '+manual.length+' záznamů.';
+}
+function renderNasa(){
+ $('nasaFeed').replaceChildren();
+ nasa.slice(0,8).forEach(e=>{
+  const card=node('article',undefined,'feeditem');
+  card.append(node('div',shortDate(e.date_utc)+' · NASA/JPL CNEOS','small'));
+  card.append(node('strong',Number.isFinite(e.latitude)&&Number.isFinite(e.longitude)?e.latitude.toFixed(1)+'°, '+e.longitude.toFixed(1)+'°':'Poloha neuvedena'));
+  const details=[];if(e.altitude_km!==null&&e.altitude_km!==undefined)details.push('Výška '+e.altitude_km+' km');if(e.estimated_impact_energy_kt!==null&&e.estimated_impact_energy_kt!==undefined)details.push('Energie '+e.estimated_impact_energy_kt+' kt');
+  card.append(node('div',details.join(' · ')||'Bez dalších číselných údajů','small'));
+  const a=node('a','Otevřít zdroj NASA/JPL');a.href=e.source_url||'https://cneos.jpl.nasa.gov/fireballs/';a.target='_blank';a.rel='noopener';card.append(a);
+  $('nasaFeed').append(card);
+ });
+ if(!nasa.length)$('nasaFeed').append(node('p','Archiv zatím neobsahuje dostupné záznamy.','muted'));
+}
+function initMap(){
+ const box=$('map');if(!window.L){box.textContent='Mapové podklady se nepodařilo načíst. Tabulky zůstávají dostupné.';return}
+ map=L.map(box).setView([20,0],2);L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:10,attribution:'© OpenStreetMap'}).addTo(map);
+ const points=[];
+ manual.forEach(e=>{const c=e.coordinates;if(!c||!Number.isFinite(c.latitude)||!Number.isFinite(c.longitude))return;const m=L.circleMarker([c.latitude,c.longitude],{radius:7,color:'#8bd5ff',fillOpacity:.85}).addTo(map);m.bindPopup(e.title+'<br>'+e.date+' · '+e.location);points.push(m)});
+ nasa.forEach(e=>{if(!Number.isFinite(e.latitude)||!Number.isFinite(e.longitude))return;const m=L.circleMarker([e.latitude,e.longitude],{radius:4,color:'#ffca7a',fillColor:'#ffca7a',fillOpacity:.8}).addTo(map);m.bindPopup('NASA/JPL CNEOS<br>'+e.date_utc);points.push(m)});
+ if(points.length)map.fitBounds(L.featureGroup(points).getBounds().pad(.2),{maxZoom:3});
+}
+async function load(){
+ try{
+  const r=await fetch('./global-sky-anomalies-x5/events.json');if(!r.ok)throw Error('HTTP '+r.status);const d=await r.json();manual=d.events||[];
+  $('manualCount').textContent=manual.length;$('manualState').textContent='Načteno '+manual.length+' položek';setDot('manualDot',true);
+  [...new Set(manual.map(e=>e.category).filter(Boolean))].sort().forEach(c=>{const o=node('option',c);o.value=c;$('category').append(o)});
+ }catch(e){$('manualState').textContent='Nepodařilo se načíst events.json';setDot('manualDot',false);$('manualRows').textContent='Katalog není dostupný.'}
+ try{
+  const r=await fetch('./global-sky-anomalies-x5/nasa-fireballs.json');if(!r.ok)throw Error('HTTP '+r.status);const d=await r.json();nasa=d.events||[];
+  const valid=nasa.filter(e=>Number.isFinite(e.latitude)&&Number.isFinite(e.longitude)).length;
+  $('nasaCount').textContent=d.imported_count??nasa.length;$('geoCount').textContent=valid;
+  $('lastUpdate').textContent=d.generated_at_utc?new Date(d.generated_at_utc).toLocaleString('cs-CZ',{timeZone:'UTC'}):'—';
+  $('apiVersion').textContent='API verze: '+(d.source_api_version||'neuvedena');$('sourceCount').textContent='Počet záznamů dle zdroje: '+(d.source_count??'—');
+  $('nasaState').textContent='Načteno '+nasa.length+' položek · archiv dostupný';setDot('nasaDot',true);
+ }catch(e){$('nasaState').textContent='Archiv NASA/JPL není dostupný';setDot('nasaDot',false);$('nasaCount').textContent='0';$('geoCount').textContent='0';$('lastUpdate').textContent='—'}
+ renderManual();renderNasa();initMap();
+}
+$('filter').addEventListener('input',renderManual);$('category').addEventListener('change',renderManual);load();
+</script>
+</body></html>
