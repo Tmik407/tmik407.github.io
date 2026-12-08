@@ -1,0 +1,113 @@
+{
+  "project": "GLOBAL SKY ANOMALIES X-5",
+  "schema_version": "1.0",
+  "updated_utc": "2026-12-08",
+  "note": "Katalog zpráv a hlášení. Rozlišujte událost od hypotézy o její příčině.",
+  "events": [
+    {
+      "id": "X5-2026-1206-JP-OSAKA",
+      "date": "2026-12-06",
+      "time_utc": null,
+      "location": "Ósaka, Japonsko",
+      "category": "X5-L1",
+      "title": "Fialovo-růžové zbarvení obrazu živé kamery",
+      "description": "Virové video ukazuje přibližně 90sekundové fialovo-růžové zbarvení obrazu. Nezávislá analýza uvádí, že video je časově odlišné od hlasité rány hlášené kolem 7:01 místního času. Provozovatel jedné místní kamery uvedl možnost poruchy automatického vyvážení barev; původní kamera a záznam nebyly nezávisle ověřeny.",
+      "status": "částečně ověřeno",
+      "explanation": "Možná chyba automatického vyvážení bílé kamery; hlasitá rána pravděpodobně souvisela s bouřkovou aktivitou a bleskem. Nejde o prokázanou jednu společnou událost.",
+      "sources": [
+        {
+          "label": "India Today — Osaka purple flash",
+          "url": "https://www.indiatoday.in/amp/science/story/watch-mysterious-purple-flash-lights-up-japans-osaka-before-explosion-like-boom-3055863-2026-12-07"
+        },
+        {
+          "label": "First Feed News — časové rozlišení videí",
+          "url": "https://firstfeednews.com/2026/12/06/osaka-explosion-boom-matches-lightning-viral-purple-sky-video-19-minutes-later/"
+        },
+        {
+          "label": "Anadolu — ověření tvrzení",
+          "url": "https://www.aa.com.tr/tr/teyithatti/aktuel/japonyada-gokyuzunun-pembeye-dondugu-anlari-gosteren-video-bir-patlamaya-mi-ait/1820840"
+        }
+      ],
+      "coordinates": {
+        "latitude": 34.6937,
+        "longitude": 135.5023,
+        "precision": "město"
+      }
+    },
+    {
+      "id": "X5-2026-1202-US-OREGON",
+      "date": "2026-12-02",
+      "time_utc": "10:17",
+      "location": "Oregon a západ Severní Ameriky, USA/Kanada",
+      "category": "X5-L2",
+      "title": "Jasný vícebarevný bolid",
+      "description": "Jasný objekt byl zachycen a hlášen z oblasti Portlandu a dalších míst. American Meteor Society obdržela přibližně 50 svědeckých hlášení od severní Kalifornie po Vancouver a východně k Idahu. Odborník připustil meteor i možnost vstupu umělého tělesa do atmosféry; identifikace nebyla definitivní.",
+      "status": "pozorování doloženo, původ neuzavřen",
+      "explanation": "Pravděpodobný bolid, ale odborníci v době zprávy nevyloučili ani umělé těleso.",
+      "sources": [
+        {
+          "label": "UPI — fireball over Oregon",
+          "url": "https://www.upi.com/Odd_News/2026/12/03/fireball-meteor-oregon-bolide-satellite/8281796323802/"
+        },
+        {
+          "label": "FOX 12 Oregon — vyjádření odborníka",
+          "url": "https://www.kptv.com/2026/12/02/bright-object-spotted-over-oregon-sparks-questions/?outputType=amp"
+        }
+      ],
+      "coordinates": {
+        "latitude": 45.5152,
+        "longitude": -122.6784,
+        "precision": "oblast Portlandu; přibližná poloha"
+      }
+    },
+    {
+      "id": "X5-2026-1202-HK",
+      "date": "2026-12-01",
+      "time_utc": "17:44",
+      "location": "Hongkong",
+      "category": "X5-L2",
+      "title": "Modrozelený záblesk s jasnou světelnou stopou",
+      "description": "Palubní kamera taxi zachytila rychlý jasný objekt s bílou stopou, který krátce přešel do modrozeleného odstínu. Zpráva uvádí pozorování v časných hodinách 2. prosince hongkongského času (17:44 UTC předchozího dne). Astronomický nadšenec z Astrolink jej označil za bolid.",
+      "status": "záznam doložen, klasifikace odborným komentářem",
+      "explanation": "Pravděpodobný jasný meteor; barva sama neurčuje chemické složení objektu.",
+      "sources": [
+        {
+          "label": "RTHK — Shooting star lights up night sky",
+          "url": "https://news.rthk.hk/rthk/en/component/k2/1880087-20261202.htm?archive_date=2026-12-02"
+        }
+      ],
+      "date_local": "2026-12-02",
+      "coordinates": {
+        "latitude": 22.3193,
+        "longitude": 114.1694,
+        "precision": "město; přibližná poloha"
+      }
+    },
+    {
+      "id": "X5-2026-1202-US-OH",
+      "date": "2026-12-02",
+      "time_utc": "01:43:44",
+      "location": "Ohio, východ USA a Ontario, Kanada",
+      "category": "X5-L2",
+      "title": "Jasný bolid s téměř 300 svědky",
+      "description": "NASA eviduje téměř 300 hlášení z 15 amerických států a kanadského Ontaria. Veřejné kamery umožnily rekonstruovat dráhu: první viditelnost nad jižním Ohiem a rozpad ve výšce přibližně 52 km.",
+      "status": "potvrzeno analýzou NASA",
+      "explanation": "Meteorický bolid; NASA uvádí, že nepatřil k tehdy aktivnímu meteorickému roji.",
+      "sources": [
+        {
+          "label": "NASA — přesný záznam události 20261202-014344",
+          "url": "https://fireballs.ndc.nasa.gov/skyfalls/events/20261202-014344/"
+        },
+        {
+          "label": "WLWT — souhrn svědeckých hlášení",
+          "url": "https://www.wlwt.com/article/fireball-spotted-over-ohio-dec-1-vinton/74613077"
+        }
+      ],
+      "coordinates": {
+        "latitude": 39.9612,
+        "longitude": -82.9988,
+        "precision": "oblast Ohia; přibližná poloha"
+      }
+    }
+  ]
+}
