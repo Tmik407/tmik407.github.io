@@ -56,6 +56,7 @@ footer{border-top:1px solid var(--line);margin-top:26px;padding-top:16px;color:v
 <div class="big" id="apiVersion">API verze: —</div><p class="small" id="sourceCount">Zdrojový počet: —</p>
 <div class="warning">NASA/JPL archiv není v reálném čase ani úplný. Veřejná stránka zobrazuje publikovaný datový snímek; senzorový záznam sám o sobě nepotvrzuje příčinu události.</div>
 </section></div>
+<section class="section panel" id="continentPanel"><h2>🌍 Rozložení událostí podle kontinentů</h2><p class="small">Přehled geograficky umístěných záznamů z ručního katalogu a archivu NASA/JPL. Počítají se pouze záznamy se souřadnicemi; zařazení kontinentu je orientační podle zeměpisné polohy.</p><div class="freshgrid" id="continentStats"><div class="freshitem">Načítám geografické rozložení…</div></div><p class="small" id="continentFoot"></p></section>
 <section class="section panel"><h2>Kontrola aktuálnosti a kvality dat</h2><div class="freshgrid">
 <div class="freshitem"><b>Aktualizace archivu</b><span id="freshImport">Vyhodnocuji…</span></div>
 <div class="freshitem"><b>Nejnovější událost NASA/JPL</b><span id="freshEvent">Vyhodnocuji…</span></div>
@@ -82,6 +83,29 @@ function renderManual(){
  if(!rows.length){const tr=node('tr');const td=node('td','Pro zadaný filtr nebyl nalezen žádný záznam.');td.colSpan=5;tr.append(td);body.append(tr)}
  rows.forEach(e=>{const tr=node('tr');[e.date,e.title,e.location,e.category,e.status].forEach((v,i)=>tr.append(node('td',v||'—',i===4?'small':'')));body.append(tr)});
  $('manualFoot').textContent='Zobrazeno '+rows.length+' z '+manual.length+' záznamů.';
+}
+const CONTINENTS=[['Severní Amerika','north'],['Jižní Amerika','south'],['Evropa','europe'],['Afrika','africa'],['Asie','asia'],['Oceánie','oceania'],['Antarktida','antarctica']];
+function continentOf(lat,lon){
+ if(lat < -60) return 'Antarktida';
+ if(lat >= 7 && lat <= 85 && lon >= -170 && lon <= -30) return 'Severní Amerika';
+ if(lat >= -60 && lat < 13 && lon >= -82 && lon <= -30) return 'Jižní Amerika';
+ if(lat >= -35 && lat <= 38 && lon >= -20 && lon <= 52) return 'Afrika';
+ if(lat >= 34 && lat <= 82 && lon >= -25 && lon <= 60) return 'Evropa';
+ if(lat >= -50 && lat <= 0 && lon >= 110 && lon <= 180) return 'Oceánie';
+ if(lat >= -10 && lat <= 82 && lon > 25 && lon <= 180) return 'Asie';
+ if(lat > 0 && lon >= 60 && lon <= 180) return 'Asie';
+ return 'Jiné / hraniční oblast';
+}
+function renderContinents(){
+ const counts=new Map(CONTINENTS.map(([name])=>[name,{manual:0,nasa:0}]));
+ let manualGeo=0,nasaGeo=0;
+ manual.forEach(e=>{const c=e.coordinates;if(!c||!Number.isFinite(Number(c.latitude))||!Number.isFinite(Number(c.longitude)))return;manualGeo++;const name=continentOf(Number(c.latitude),Number(c.longitude));if(counts.has(name))counts.get(name).manual++;});
+ nasa.forEach(e=>{if(!Number.isFinite(Number(e.latitude))||!Number.isFinite(Number(e.longitude)))return;nasaGeo++;const name=continentOf(Number(e.latitude),Number(e.longitude));if(counts.has(name))counts.get(name).nasa++;});
+ const root=$('continentStats');if(!root)return;root.replaceChildren();
+ CONTINENTS.forEach(([name])=>{const c=counts.get(name),total=c.manual+c.nasa,card=node('div',undefined,'freshitem');card.append(node('b',name));const totalLine=node('div',total+' záznamů','big');card.append(totalLine);card.append(node('div','Ruční katalog: '+c.manual,'small'));card.append(node('div','NASA/JPL: '+c.nasa,'small'));root.append(card);});
+ const other=manualGeo+nasaGeo-[...counts.values()].reduce((n,c)=>n+c.manual+c.nasa,0);
+ if(other){const card=node('div',undefined,'freshitem');card.append(node('b','Jiné / hraniční oblasti'));card.append(node('div',other+' záznamů','big'));root.append(card);}
+ $('continentFoot').textContent='Celkem souřadnicových záznamů: '+(manualGeo+nasaGeo)+' · ruční katalog '+manualGeo+' · NASA/JPL '+nasaGeo+'. Záznamy bez souřadnic nejsou do kontinentální statistiky zahrnuty.';
 }
 function renderNasa(){
  $('nasaFeed').replaceChildren();
@@ -126,7 +150,7 @@ async function load(){
   $('apiVersion').textContent='API verze: '+(d.source_api_version||'neuvedena');$('sourceCount').textContent='Počet záznamů dle zdroje: '+(d.source_count??'—');
   $('nasaState').textContent='Načteno '+nasa.length+' položek · archiv dostupný';setDot('nasaDot',true);
  }catch(e){$('nasaState').textContent='Archiv NASA/JPL není dostupný';setDot('nasaDot',false);$('nasaCount').textContent='0';$('geoCount').textContent='0';$('lastUpdate').textContent='—'}
- renderManual();renderNasa();renderFreshness();window.dispatchEvent(new CustomEvent("x5:anomaly-data",{detail:{manual,nasa}}));
+ renderManual();renderNasa();renderFreshness();renderContinents();window.dispatchEvent(new CustomEvent("x5:anomaly-data",{detail:{manual,nasa}}));
 }
 $('filter').addEventListener('input',renderManual);$('category').addEventListener('change',renderManual);
 
