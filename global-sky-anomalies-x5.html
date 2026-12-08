@@ -211,19 +211,44 @@ import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.m
   earthGroup.add(new THREE.Line(new THREE.BufferGeometry().setFromPoints(arctic),new THREE.LineBasicMaterial({color:0x9be7ff,transparent:true,opacity:.65})));
  }
  function clearMarkers(){markers.forEach(m=>earthGroup.remove(m));markers=[];}
- function marker(lat,lon,color,detail,source){
-  const group=new THREE.Group(),pos=ll(lat,lon,1.585);
-  const dot=new THREE.Mesh(new THREE.SphereGeometry(.025,14,12),new THREE.MeshBasicMaterial({color}));
-  dot.position.copy(pos);group.add(dot);
-  const halo=new THREE.Mesh(new THREE.SphereGeometry(.043,12,10),new THREE.MeshBasicMaterial({color,transparent:true,opacity:.18,depthWrite:false}));
-  halo.position.copy(pos);group.add(halo);
-  group.position.set(0,0,0);group.userData={detail,source};earthGroup.add(group);markers.push(group);
+ function markerCluster(items,color,source){
+  const vectors=items.map(e=>ll(e.lat,e.lon,1.59));
+  const center=vectors.reduce((a,v)=>a.add(v),new THREE.Vector3()).normalize().multiplyScalar(1.59);
+  const group=new THREE.Group();group.position.copy(center);
+  const radius=Math.min(.055,.025+Math.log2(items.length)*.009);
+  const dot=new THREE.Mesh(new THREE.SphereGeometry(radius,16,12),new THREE.MeshBasicMaterial({color}));
+  group.add(dot);
+  const halo=new THREE.Mesh(new THREE.SphereGeometry(radius*1.75,14,10),new THREE.MeshBasicMaterial({color,transparent:true,opacity:.16,depthWrite:false}));
+  group.add(halo);
+  if(items.length>1){
+   const c=document.createElement('canvas');c.width=128;c.height=128;const x=c.getContext('2d');
+   x.beginPath();x.arc(64,64,52,0,Math.PI*2);x.fillStyle='#10243a';x.fill();x.strokeStyle='#ffffff';x.lineWidth=7;x.stroke();
+   x.fillStyle='#ffffff';x.font='bold 54px system-ui';x.textAlign='center';x.textBaseline='middle';x.fillText(String(items.length),64,66);
+   const tex=new THREE.CanvasTexture(c),sprite=new THREE.Sprite(new THREE.SpriteMaterial({map:tex,transparent:true,depthTest:false}));
+   sprite.scale.set(.18,.18,1);sprite.position.set(0,.11,0);group.add(sprite);
+  }
+  group.userData={source,items,detail:items.map(e=>e.detail).join('<hr>')};
+  earthGroup.add(group);markers.push(group);
+ }
+ function clusterAndDraw(items,color,source){
+  const pending=items.slice(),clusters=[],threshold=Math.cos(THREE.MathUtils.degToRad(2.5));
+  while(pending.length){
+   const seed=pending.shift(),base=ll(seed.lat,seed.lon,1).normalize(),cluster=[seed];
+   for(let i=pending.length-1;i>=0;i--){
+    const v=ll(pending[i].lat,pending[i].lon,1).normalize();
+    if(base.dot(v)>=threshold)cluster.push(...pending.splice(i,1));
+   }
+   clusters.push(cluster);
+  }
+  clusters.forEach(c=>markerCluster(c,color,source));
  }
  function renderMarkers(){
-  clearMarkers();const f=document.getElementById('mapFilter')?.value||'all';
-  if(f!=='nasa')manual.forEach(e=>{const c=e.coordinates;if(c&&Number.isFinite(Number(c.latitude))&&Number.isFinite(Number(c.longitude)))marker(Number(c.latitude),Number(c.longitude),0x8bd5ff,'<b>'+escapeText(e.title)+'</b><br>'+escapeText(e.date)+' · '+escapeText(e.location)+'<br><small>Ruční katalog · přesnost: '+escapeText(c.precision||'neuvedena')+'</small>','Ruční katalog');});
-  if(f!=='manual')nasa.forEach(e=>{if(Number.isFinite(Number(e.latitude))&&Number.isFinite(Number(e.longitude)))marker(Number(e.latitude),Number(e.longitude),0xffca7a,'<b>NASA/JPL CNEOS</b><br>'+escapeText(e.date_utc)+'<br>Výška: '+(e.altitude_km??'—')+' km<br>Energie: '+(e.estimated_impact_energy_kt??'—')+' kt','NASA/JPL');});
-  info.textContent='Na globusu je '+markers.length+' geograficky umístěných záznamů. Vyberte značku pro podrobnosti.';
+  clearMarkers();const f=document.getElementById('mapFilter')?.value||'all';let manualPoints=[],nasaPoints=[];
+  if(f!=='nasa')manual.forEach(e=>{const c=e.coordinates;if(c&&Number.isFinite(Number(c.latitude))&&Number.isFinite(Number(c.longitude)))manualPoints.push({lat:Number(c.latitude),lon:Number(c.longitude),detail:'<b>'+escapeText(e.title)+'</b><br>'+escapeText(e.date)+' · '+escapeText(e.location)+'<br><small>Ruční katalog · přesnost: '+escapeText(c.precision||'neuvedena')+'</small>'});});
+  if(f!=='manual')nasa.forEach(e=>{if(Number.isFinite(Number(e.latitude))&&Number.isFinite(Number(e.longitude)))nasaPoints.push({lat:Number(e.latitude),lon:Number(e.longitude),detail:'<b>NASA/JPL CNEOS</b><br>'+escapeText(e.date_utc)+'<br>Výška: '+(e.altitude_km??'—')+' km<br>Energie: '+(e.estimated_impact_energy_kt??'—')+' kt'});});
+  clusterAndDraw(manualPoints,0x8bd5ff,'Ruční katalog');clusterAndDraw(nasaPoints,0xffca7a,'NASA/JPL');
+  const total=manualPoints.length+nasaPoints.length;
+  info.textContent='Na globusu je '+total+' záznamů v '+markers.length+' značkách. Číslo ve značce udává počet blízkých záznamů. Vyberte značku pro podrobnosti.';
  }
  function escapeText(v){return String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));}
  function resize(){const w=Math.max(1,stage.clientWidth),h=Math.max(1,stage.clientHeight),dpr=Math.min(devicePixelRatio||1,2);renderer.setPixelRatio(dpr);renderer.setSize(w,h,false);camera.aspect=w/h;camera.updateProjectionMatrix();renderer.render(scene,camera);}
@@ -231,16 +256,16 @@ import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.m
  try{
   renderer=new THREE.WebGLRenderer({canvas,antialias:true,alpha:true});renderer.setPixelRatio(Math.min(devicePixelRatio||1,2));
   scene=new THREE.Scene();camera=new THREE.PerspectiveCamera(42,1,.1,100);camera.position.z=zoom;
-  scene.add(new THREE.AmbientLight(0x9ecfff,1.05));const light=new THREE.DirectionalLight(0xffffff,2);light.position.set(4,3,5);scene.add(light);
+  scene.add(new THREE.AmbientLight(0x9ecfff,1.05));const light=new THREE.DirectionalLight(0xffffff,1.15);light.position.set(4,3,5);scene.add(light);
   earthGroup=new THREE.Group();scene.add(earthGroup);
-  const texture=makeEarthTexture();earth=new THREE.Mesh(new THREE.SphereGeometry(1.55,128,96),new THREE.MeshPhongMaterial({map:texture,specular:0x5d9eb8,shininess:28}));earthGroup.add(earth);
+  const texture=makeEarthTexture();earth=new THREE.Mesh(new THREE.SphereGeometry(1.55,128,96),new THREE.MeshPhongMaterial({map:texture,specular:0x142a36,shininess:7}));earthGroup.add(earth);
   earthGroup.add(new THREE.Mesh(new THREE.SphereGeometry(1.595,96,72),new THREE.MeshBasicMaterial({color:0x45baff,transparent:true,opacity:.09,side:THREE.BackSide,depthWrite:false})));
   addGrid();resize();new ResizeObserver(resize).observe(stage);window.addEventListener('resize',resize);
   canvas.addEventListener('pointerdown',e=>{drag=true;lastX=e.clientX;lastY=e.clientY;canvas.setPointerCapture(e.pointerId);});
   canvas.addEventListener('pointerup',()=>drag=false);canvas.addEventListener('pointercancel',()=>drag=false);
   canvas.addEventListener('pointermove',e=>{if(!drag)return;rotY+=(e.clientX-lastX)*.008;rotX=Math.max(-1.35,Math.min(1.35,rotX+(e.clientY-lastY)*.008));lastX=e.clientX;lastY=e.clientY;});
   canvas.addEventListener('wheel',e=>{e.preventDefault();zoom=Math.max(3.2,Math.min(8,zoom+e.deltaY*.004));camera.position.z=zoom;},{passive:false});
-  canvas.addEventListener('click',e=>{const r=canvas.getBoundingClientRect();pointer.set((e.clientX-r.left)/r.width*2-1,-((e.clientY-r.top)/r.height)*2+1);raycaster.setFromCamera(pointer,camera);const hits=raycaster.intersectObjects([earth,...markers.flatMap(m=>m.children)],false);if(!hits.length)return;const hit=hits[0].object;const parent=hit.parent;if(parent?.userData?.detail)info.innerHTML='<b>'+parent.userData.source+'</b><br>'+parent.userData.detail;});
+  canvas.addEventListener('click',e=>{const r=canvas.getBoundingClientRect();pointer.set((e.clientX-r.left)/r.width*2-1,-((e.clientY-r.top)/r.height)*2+1);raycaster.setFromCamera(pointer,camera);const hits=raycaster.intersectObjects(markers.flatMap(m=>m.children),false);if(!hits.length)return;const parent=hits[0].object.parent;if(parent?.userData?.detail)info.innerHTML='<b>'+parent.userData.source+' · '+parent.userData.items.length+' záznamů</b><br>'+parent.userData.detail;});
   document.getElementById('mapFilter')?.addEventListener('change',renderMarkers);
   document.getElementById('globePause')?.addEventListener('click',e=>{paused=!paused;e.currentTarget.textContent=paused?'▶ Spustit rotaci':'⏸ Pozastavit rotaci';});
   document.getElementById('globeReset')?.addEventListener('click',()=>{rotX=.28;rotY=0;zoom=4.7;camera.position.z=zoom;});
