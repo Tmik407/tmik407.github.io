@@ -150,7 +150,7 @@ async function load(){
   $('apiVersion').textContent='API verze: '+(d.source_api_version||'neuvedena');$('sourceCount').textContent='Počet záznamů dle zdroje: '+(d.source_count??'—');
   $('nasaState').textContent='Načteno '+nasa.length+' položek · archiv dostupný';setDot('nasaDot',true);
  }catch(e){$('nasaState').textContent='Archiv NASA/JPL není dostupný';setDot('nasaDot',false);$('nasaCount').textContent='0';$('geoCount').textContent='0';$('lastUpdate').textContent='—'}
- renderManual();renderNasa();renderFreshness();renderContinents();window.dispatchEvent(new CustomEvent("x5:anomaly-data",{detail:{manual,nasa}}));
+ renderManual();renderNasa();renderFreshness();renderContinents();window.x5AnomalyData={manual,nasa};window.dispatchEvent(new CustomEvent("x5:anomaly-data",{detail:window.x5AnomalyData}));
 }
 $('filter').addEventListener('input',renderManual);$('category').addEventListener('change',renderManual);
 
@@ -269,7 +269,7 @@ import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.m
   document.getElementById('mapFilter')?.addEventListener('change',renderMarkers);
   document.getElementById('globePause')?.addEventListener('click',e=>{paused=!paused;e.currentTarget.textContent=paused?'▶ Spustit rotaci':'⏸ Pozastavit rotaci';});
   document.getElementById('globeReset')?.addEventListener('click',()=>{rotX=.28;rotY=0;zoom=4.7;camera.position.z=zoom;});
-  window.addEventListener('x5:anomaly-data',e=>{manual=e.detail.manual||[];nasa=e.detail.nasa||[];renderMarkers();});
+  window.addEventListener('x5:anomaly-data',e=>{manual=e.detail.manual||[];nasa=e.detail.nasa||[];renderMarkers();});if(window.x5AnomalyData){manual=window.x5AnomalyData.manual||[];nasa=window.x5AnomalyData.nasa||[];renderMarkers();}
   animate();info.textContent='3D globus připraven. Načítám katalog událostí…';
  }catch(err){info.textContent='3D globus nelze spustit: '+err.message+' · Je nutná podpora WebGL a připojení k internetu.';}
 })();
