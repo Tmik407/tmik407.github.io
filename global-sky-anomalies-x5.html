@@ -19,6 +19,9 @@ a{color:var(--accent);text-decoration:none}a:hover{text-decoration:underline}.ba
 .grid{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(260px,.7fr);gap:14px;margin:14px 0}
 h2{font-size:1.15rem;margin:0 0 12px}.section{margin-top:22px}
 #map{height:360px;border-radius:10px;background:#0a1424;overflow:hidden}.mapnote{font-size:.78rem;color:var(--muted);margin:8px 0 0}
+.mapcontrols{display:flex;gap:8px;flex-wrap:wrap;margin:0 0 10px}.mapcontrols select{background:#0b1525;color:var(--text);border:1px solid var(--line);border-radius:8px;padding:8px;max-width:100%}
+.freshgrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:10px}.freshitem{background:#0e192a;border:1px solid var(--line);border-radius:10px;padding:12px}.freshitem b{display:block;margin-bottom:4px}.freshok{color:var(--green)}.freshwarn{color:var(--gold)}.freshbad{color:#ff9f9f}
+
 .health{display:flex;align-items:center;gap:9px;margin:8px 0}.dot{width:9px;height:9px;border-radius:50%;background:var(--green);flex:none}.dot.warn{background:var(--gold)}
 .big{font-size:1.1rem;font-weight:650}.controls{display:flex;gap:9px;flex-wrap:wrap;margin:12px 0}
 input,select{background:#0b1525;color:var(--text);border:1px solid var(--line);border-radius:9px;padding:11px;min-width:0;flex:1;font:inherit}
@@ -44,7 +47,7 @@ footer{border-top:1px solid var(--line);margin-top:26px;padding-top:16px;color:v
 <div class="stat"><strong id="lastUpdate">—</strong><span>poslední aktualizace archivu (UTC)</span></div>
 </section>
 <div class="grid">
-<section class="panel"><h2>🌍 Mapa evidovaných poloh</h2><div id="map" aria-label="Mapa ručních pozorování a záznamů NASA/JPL"></div><p class="mapnote">Modré značky: ruční katalog · zlaté body: NASA/JPL. Poloha je převzata ze zdroje nebo přibližná.</p></section>
+<section class="panel"><h2>🌍 Mapa evidovaných poloh</h2><div class="mapcontrols"><select id="mapFilter" aria-label="Filtrovat body na mapě"><option value="all">Zobrazit všechny zdroje</option><option value="manual">Pouze ruční katalog</option><option value="nasa">Pouze NASA/JPL</option></select></div><div id="map" aria-label="Mapa ručních pozorování a záznamů NASA/JPL"></div><p class="mapnote">Modré značky: ruční katalog · zlaté body: NASA/JPL. Poloha je převzata ze zdroje nebo přibližná.</p></section>
 <section class="panel"><h2>Stav datových zdrojů</h2>
 <div class="health"><span class="dot" id="manualDot"></span><div><b>Ruční katalog</b><div class="small" id="manualState">Načítání…</div></div></div>
 <div class="health"><span class="dot" id="nasaDot"></span><div><b>Archiv NASA/JPL</b><div class="small" id="nasaState">Načítání…</div></div></div>
@@ -53,6 +56,12 @@ footer{border-top:1px solid var(--line);margin-top:26px;padding-top:16px;color:v
 <div class="big" id="apiVersion">API verze: —</div><p class="small" id="sourceCount">Zdrojový počet: —</p>
 <div class="warning">NASA/JPL archiv není v reálném čase ani úplný. Veřejná stránka zobrazuje publikovaný datový snímek; senzorový záznam sám o sobě nepotvrzuje příčinu události.</div>
 </section></div>
+<section class="section panel"><h2>Kontrola aktuálnosti a kvality dat</h2><div class="freshgrid">
+<div class="freshitem"><b>Aktualizace archivu</b><span id="freshImport">Vyhodnocuji…</span></div>
+<div class="freshitem"><b>Nejnovější událost NASA/JPL</b><span id="freshEvent">Vyhodnocuji…</span></div>
+<div class="freshitem"><b>Souřadnice</b><span id="freshCoords">Vyhodnocuji…</span></div>
+<div class="freshitem"><b>Úplnost importu</b><span id="freshCount">Vyhodnocuji…</span></div>
+</div><p class="small" id="freshNote">Čerstvost importu a stáří samotné události jsou dvě různé věci.</p></section>
 <section class="section panel"><h2>Poslední záznamy NASA/JPL</h2><div id="nasaFeed" class="feed"><p class="muted">Načítám archiv…</p></div></section>
 <section class="section panel"><h2>Ruční katalog pozorování</h2>
 <div class="controls"><input id="filter" type="search" placeholder="Hledat událost nebo lokalitu…" aria-label="Hledat v katalogu"><select id="category" aria-label="Filtrovat kategorii"><option value="">Všechny kategorie</option></select></div>
@@ -62,7 +71,7 @@ footer{border-top:1px solid var(--line);margin-top:26px;padding-top:16px;color:v
 </div>
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" crossorigin=""></script>
 <script>
-const $=id=>document.getElementById(id);let manual=[],nasa=[],map;
+const $=id=>document.getElementById(id);let manual=[],nasa=[],map,manualLayer,nasaLayer,manualData={},nasaData={};
 function node(tag,text,cls){const n=document.createElement(tag);if(cls)n.className=cls;if(text!==undefined)n.textContent=text;return n}
 function setDot(id,ok){$(id).classList.toggle('warn',!ok)}
 function shortDate(value){if(!value)return '—';const d=new Date(value);return Number.isNaN(d.getTime())?value.slice(0,10):d.toLocaleDateString('cs-CZ',{timeZone:'UTC'})}
@@ -90,10 +99,26 @@ function renderNasa(){
 function initMap(){
  const box=$('map');if(!window.L){box.textContent='Mapové podklady se nepodařilo načíst. Tabulky zůstávají dostupné.';return}
  map=L.map(box).setView([20,0],2);L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:10,attribution:'© OpenStreetMap'}).addTo(map);
- const points=[];
- manual.forEach(e=>{const c=e.coordinates;if(!c||!Number.isFinite(c.latitude)||!Number.isFinite(c.longitude))return;const m=L.circleMarker([c.latitude,c.longitude],{radius:7,color:'#8bd5ff',fillOpacity:.85}).addTo(map);m.bindPopup(e.title+'<br>'+e.date+' · '+e.location);points.push(m)});
- nasa.forEach(e=>{if(!Number.isFinite(e.latitude)||!Number.isFinite(e.longitude))return;const m=L.circleMarker([e.latitude,e.longitude],{radius:4,color:'#ffca7a',fillColor:'#ffca7a',fillOpacity:.8}).addTo(map);m.bindPopup('NASA/JPL CNEOS<br>'+e.date_utc);points.push(m)});
+ manualLayer=L.layerGroup().addTo(map);nasaLayer=L.layerGroup().addTo(map);const points=[];
+ manual.forEach(e=>{const c=e.coordinates;if(!c||!Number.isFinite(c.latitude)||!Number.isFinite(c.longitude))return;const m=L.circleMarker([c.latitude,c.longitude],{radius:7,color:'#8bd5ff',fillOpacity:.85}).addTo(manualLayer);m.bindPopup('<b>'+escapeHtml(e.title)+'</b><br>'+escapeHtml(e.date)+' · '+escapeHtml(e.location)+'<br><small>Přesnost: '+escapeHtml(c.precision||'neuvedena')+'</small>');points.push(m)});
+ nasa.forEach(e=>{if(!Number.isFinite(e.latitude)||!Number.isFinite(e.longitude))return;const m=L.circleMarker([e.latitude,e.longitude],{radius:4,color:'#ffca7a',fillColor:'#ffca7a',fillOpacity:.8}).addTo(nasaLayer);m.bindPopup('<b>NASA/JPL CNEOS</b><br>'+escapeHtml(e.date_utc)+'<br>Výška: '+(e.altitude_km??'—')+' km<br>Energie: '+(e.estimated_impact_energy_kt??'—')+' kt');points.push(m)});
  if(points.length)map.fitBounds(L.featureGroup(points).getBounds().pad(.2),{maxZoom:3});
+ setTimeout(()=>map.invalidateSize(),150);
+}
+function escapeHtml(value){return String(value??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
+function renderFreshness(){
+ const now=Date.now(),stamp=nasaData.generated_at_utc?Date.parse(nasaData.generated_at_utc):NaN;
+ const events=nasa.map(e=>Date.parse(e.date_utc)).filter(Number.isFinite),latest=events.length?Math.max(...events):NaN;
+ const valid=nasa.filter(e=>Number.isFinite(e.latitude)&&Number.isFinite(e.longitude)).length;
+ const ageHours=Number.isFinite(stamp)?(now-stamp)/3600000:NaN;
+ const eventDays=Number.isFinite(latest)?(now-latest)/86400000:NaN;
+ const set=(id,text,cls)=>{const el=$(id);el.textContent=text;el.className=cls||''};
+ set('freshImport',Number.isFinite(ageHours)?(ageHours<24?'Aktualizováno před '+ageHours.toFixed(1)+' h': 'Poslední import před '+(ageHours/24).toFixed(1)+' d'):'Čas importu chybí',Number.isFinite(ageHours)&&ageHours<48?'freshok':'freshwarn');
+ set('freshEvent',Number.isFinite(eventDays)?shortDate(new Date(latest).toISOString())+' · stáří '+Math.floor(eventDays)+' dní':'Datum události chybí',Number.isFinite(eventDays)&&eventDays<14?'freshok':'freshwarn');
+ set('freshCoords',valid+' / '+nasa.length+' záznamů ('+(nasa.length?(100*valid/nasa.length).toFixed(1):'0')+' %)',valid===nasa.length?'freshok':'freshwarn');
+ const sourceCount=Number(nasaData.source_count),imported=Number(nasaData.imported_count??nasa.length);
+ set('freshCount',Number.isFinite(sourceCount)?imported+' importováno / '+sourceCount+' dle zdroje':imported+' importováno; počet zdroje neuveden','');
+ $('freshNote').textContent='Čerstvost importu a stáří samotné události jsou dvě různé věci. Starší nejnovější událost sama o sobě neznamená chybu importu; CNEOS eviduje pouze vybrané události.';
 }
 async function load(){
  try{
@@ -102,15 +127,17 @@ async function load(){
   [...new Set(manual.map(e=>e.category).filter(Boolean))].sort().forEach(c=>{const o=node('option',c);o.value=c;$('category').append(o)});
  }catch(e){$('manualState').textContent='Nepodařilo se načíst events.json';setDot('manualDot',false);$('manualRows').textContent='Katalog není dostupný.'}
  try{
-  const r=await fetch('./global-sky-anomalies-x5/nasa-fireballs.json');if(!r.ok)throw Error('HTTP '+r.status);const d=await r.json();nasa=d.events||[];
+  const r=await fetch('./global-sky-anomalies-x5/nasa-fireballs.json');if(!r.ok)throw Error('HTTP '+r.status);const d=await r.json();nasaData=d;nasa=d.events||[];
   const valid=nasa.filter(e=>Number.isFinite(e.latitude)&&Number.isFinite(e.longitude)).length;
   $('nasaCount').textContent=d.imported_count??nasa.length;$('geoCount').textContent=valid;
   $('lastUpdate').textContent=d.generated_at_utc?new Date(d.generated_at_utc).toLocaleString('cs-CZ',{timeZone:'UTC'}):'—';
   $('apiVersion').textContent='API verze: '+(d.source_api_version||'neuvedena');$('sourceCount').textContent='Počet záznamů dle zdroje: '+(d.source_count??'—');
   $('nasaState').textContent='Načteno '+nasa.length+' položek · archiv dostupný';setDot('nasaDot',true);
  }catch(e){$('nasaState').textContent='Archiv NASA/JPL není dostupný';setDot('nasaDot',false);$('nasaCount').textContent='0';$('geoCount').textContent='0';$('lastUpdate').textContent='—'}
- renderManual();renderNasa();initMap();
+ renderManual();renderNasa();renderFreshness();initMap();
 }
-$('filter').addEventListener('input',renderManual);$('category').addEventListener('change',renderManual);load();
+$('filter').addEventListener('input',renderManual);$('category').addEventListener('change',renderManual);
+$('mapFilter').addEventListener('change',e=>{if(!map)return;const v=e.target.value;if(v==='all'||v==='manual')map.addLayer(manualLayer);else map.removeLayer(manualLayer);if(v==='all'||v==='nasa')map.addLayer(nasaLayer);else map.removeLayer(nasaLayer)});
+load();
 </script>
 </body></html>
