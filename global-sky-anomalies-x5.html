@@ -6,7 +6,7 @@
 <meta name="robots" content="index,follow">
 <meta name="description" content="Veřejný přehled GLOBAL SKY ANOMALIES X-5 – katalog pozorování a archiv NASA/JPL.">
 <title>GLOBAL SKY ANOMALIES X-5 | Veřejný přehled</title>
-<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" crossorigin="">
+
 <style>
 :root{color-scheme:dark;--bg:#0b1220;--panel:#131f33;--line:#293b56;--text:#eaf1fa;--muted:#a9bad0;--accent:#8bd5ff;--gold:#ffca7a;--green:#8ce0b1}
 *{box-sizing:border-box}body{margin:0;background:linear-gradient(155deg,#111d32,#080e19 65%);color:var(--text);font:15px/1.5 system-ui,Arial,sans-serif}
@@ -18,7 +18,7 @@ a{color:var(--accent);text-decoration:none}a:hover{text-decoration:underline}.ba
 .stat strong{display:block;font-size:1.7rem;overflow-wrap:anywhere}.stat span{font-size:.84rem;color:var(--muted)}
 .grid{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(260px,.7fr);gap:14px;margin:14px 0}
 h2{font-size:1.15rem;margin:0 0 12px}.section{margin-top:22px}
-#map{height:360px;border-radius:10px;background:#0a1424;overflow:hidden}.mapnote{font-size:.78rem;color:var(--muted);margin:8px 0 0}
+#globeStage{height:clamp(360px,55vw,620px);min-height:360px;position:relative;border-radius:12px;overflow:hidden;background:radial-gradient(ellipse at 50% 45%,#173a5b,#071426 68%)}#globeCanvas{width:100%;height:100%;display:block;touch-action:none}.globe-toolbar{display:flex;gap:8px;flex-wrap:wrap;margin:0 0 10px}.globe-toolbar button{background:#203b56;color:#eaf1fa;border:1px solid #55738f;border-radius:8px;padding:8px 11px;font-weight:650}.globe-info{margin-top:10px;padding:10px 12px;background:#0e192a;border:1px solid var(--line);border-radius:9px;min-height:46px}.globe-legend{display:flex;gap:14px;flex-wrap:wrap;margin-top:10px;font-size:.8rem;color:var(--muted)}.globe-legend i{display:inline-block;width:9px;height:9px;border-radius:50%;margin-right:5px}.mapnote{font-size:.78rem;color:var(--muted);margin:8px 0 0}
 .mapcontrols{display:flex;gap:8px;flex-wrap:wrap;margin:0 0 10px}.mapcontrols select{background:#0b1525;color:var(--text);border:1px solid var(--line);border-radius:8px;padding:8px;max-width:100%}
 .freshgrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:10px}.freshitem{background:#0e192a;border:1px solid var(--line);border-radius:10px;padding:12px}.freshitem b{display:block;margin-bottom:4px}.freshok{color:var(--green)}.freshwarn{color:var(--gold)}.freshbad{color:#ff9f9f}
 
@@ -30,7 +30,7 @@ table{width:100%;border-collapse:collapse;font-size:.88rem}th,td{text-align:left
 .small{font-size:.8rem;color:var(--muted)}.feed{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}.feeditem{background:#0e192a;border:1px solid var(--line);border-radius:11px;padding:12px}
 .feeditem strong{display:block;margin:4px 0}.warning{border-left:3px solid var(--gold);padding:10px 12px;background:#2a241b66;color:#eadfc9;border-radius:5px;font-size:.84rem}
 footer{border-top:1px solid var(--line);margin-top:26px;padding-top:16px;color:var(--muted);font-size:.8rem}
-@media(max-width:760px){.stats{grid-template-columns:repeat(2,minmax(0,1fr))}.grid{grid-template-columns:1fr}.feed{grid-template-columns:1fr}#map{height:320px}table{min-width:620px}}
+@media(max-width:760px){.stats{grid-template-columns:repeat(2,minmax(0,1fr))}.grid{grid-template-columns:1fr}.feed{grid-template-columns:1fr}#globeStage{height:420px;min-height:320px}table{min-width:620px}}
 </style>
 </head>
 <body><div class="wrap">
@@ -47,7 +47,7 @@ footer{border-top:1px solid var(--line);margin-top:26px;padding-top:16px;color:v
 <div class="stat"><strong id="lastUpdate">—</strong><span>poslední aktualizace archivu (UTC)</span></div>
 </section>
 <div class="grid">
-<section class="panel"><h2>🌍 Mapa evidovaných poloh</h2><div class="mapcontrols"><select id="mapFilter" aria-label="Filtrovat body na mapě"><option value="all">Zobrazit všechny zdroje</option><option value="manual">Pouze ruční katalog</option><option value="nasa">Pouze NASA/JPL</option></select></div><div id="map" aria-label="Mapa ručních pozorování a záznamů NASA/JPL"></div><p class="mapnote">Modré značky: ruční katalog · zlaté body: NASA/JPL. Poloha je převzata ze zdroje nebo přibližná.</p></section>
+<section class="panel"><h2>🌐 3D globus evidovaných událostí</h2><div class="mapcontrols"><select id="mapFilter" aria-label="Filtrovat body na globusu"><option value="all">Zobrazit všechny zdroje</option><option value="manual">Pouze ruční katalog</option><option value="nasa">Pouze NASA/JPL</option></select></div><div class="globe-toolbar"><button id="globePause" type="button">⏸ Pozastavit rotaci</button><button id="globeReset" type="button">↺ Výchozí pohled</button><span class="small" style="align-self:center">Tažením otáčejte globem · kolečkem nebo gestem přibližujte</span></div><div id="globeStage"><canvas id="globeCanvas" aria-label="Interaktivní trojrozměrný globus s vyznačenými událostmi"></canvas></div><div class="globe-info" id="globeInfo" aria-live="polite">Načítám 3D globus a geografické body…</div><div class="globe-legend"><span><i style="background:#8bd5ff"></i>Ruční katalog</span><span><i style="background:#ffca7a"></i>NASA/JPL CNEOS</span><span>Body bez souřadnic se zobrazují pouze v seznamu záznamů.</span></div><p class="mapnote">Globus využívá 3D vizualizační přístup projektu POLAR VORTEX 3D X-5. Geografická textura je schematická; značky událostí vycházejí z publikovaných souřadnic.</p></section>
 <section class="panel"><h2>Stav datových zdrojů</h2>
 <div class="health"><span class="dot" id="manualDot"></span><div><b>Ruční katalog</b><div class="small" id="manualState">Načítání…</div></div></div>
 <div class="health"><span class="dot" id="nasaDot"></span><div><b>Archiv NASA/JPL</b><div class="small" id="nasaState">Načítání…</div></div></div>
@@ -69,9 +69,9 @@ footer{border-top:1px solid var(--line);margin-top:26px;padding-top:16px;color:v
 <p class="small" id="manualFoot"></p></section>
 <footer>GLOBAL SKY ANOMALIES X-5 · Náhledová stránka · Režim pouze pro čtení · Data zůstávají v soukromém repozitáři.</footer>
 </div>
-<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" crossorigin=""></script>
+
 <script>
-const $=id=>document.getElementById(id);let manual=[],nasa=[],map,manualLayer,nasaLayer,manualData={},nasaData={};
+const $=id=>document.getElementById(id);let manual=[],nasa=[],nasaData={};
 function node(tag,text,cls){const n=document.createElement(tag);if(cls)n.className=cls;if(text!==undefined)n.textContent=text;return n}
 function setDot(id,ok){$(id).classList.toggle('warn',!ok)}
 function shortDate(value){if(!value)return '—';const d=new Date(value);return Number.isNaN(d.getTime())?value.slice(0,10):d.toLocaleDateString('cs-CZ',{timeZone:'UTC'})}
@@ -96,15 +96,7 @@ function renderNasa(){
  });
  if(!nasa.length)$('nasaFeed').append(node('p','Archiv zatím neobsahuje dostupné záznamy.','muted'));
 }
-function initMap(){
- const box=$('map');if(!window.L){box.textContent='Mapové podklady se nepodařilo načíst. Tabulky zůstávají dostupné.';return}
- map=L.map(box).setView([20,0],2);L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:10,attribution:'© OpenStreetMap'}).addTo(map);
- manualLayer=L.layerGroup().addTo(map);nasaLayer=L.layerGroup().addTo(map);const points=[];
- manual.forEach(e=>{const c=e.coordinates;if(!c||!Number.isFinite(c.latitude)||!Number.isFinite(c.longitude))return;const m=L.circleMarker([c.latitude,c.longitude],{radius:7,color:'#8bd5ff',fillOpacity:.85}).addTo(manualLayer);m.bindPopup('<b>'+escapeHtml(e.title)+'</b><br>'+escapeHtml(e.date)+' · '+escapeHtml(e.location)+'<br><small>Přesnost: '+escapeHtml(c.precision||'neuvedena')+'</small>');points.push(m)});
- nasa.forEach(e=>{if(!Number.isFinite(e.latitude)||!Number.isFinite(e.longitude))return;const m=L.circleMarker([e.latitude,e.longitude],{radius:4,color:'#ffca7a',fillColor:'#ffca7a',fillOpacity:.8}).addTo(nasaLayer);m.bindPopup('<b>NASA/JPL CNEOS</b><br>'+escapeHtml(e.date_utc)+'<br>Výška: '+(e.altitude_km??'—')+' km<br>Energie: '+(e.estimated_impact_energy_kt??'—')+' kt');points.push(m)});
- if(points.length)map.fitBounds(L.featureGroup(points).getBounds().pad(.2),{maxZoom:3});
- setTimeout(()=>map.invalidateSize(),150);
-}
+
 function escapeHtml(value){return String(value??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
 function renderFreshness(){
  const now=Date.now(),stamp=nasaData.generated_at_utc?Date.parse(nasaData.generated_at_utc):NaN;
@@ -134,10 +126,85 @@ async function load(){
   $('apiVersion').textContent='API verze: '+(d.source_api_version||'neuvedena');$('sourceCount').textContent='Počet záznamů dle zdroje: '+(d.source_count??'—');
   $('nasaState').textContent='Načteno '+nasa.length+' položek · archiv dostupný';setDot('nasaDot',true);
  }catch(e){$('nasaState').textContent='Archiv NASA/JPL není dostupný';setDot('nasaDot',false);$('nasaCount').textContent='0';$('geoCount').textContent='0';$('lastUpdate').textContent='—'}
- renderManual();renderNasa();renderFreshness();initMap();
+ renderManual();renderNasa();renderFreshness();window.dispatchEvent(new CustomEvent("x5:anomaly-data",{detail:{manual,nasa}}));
 }
 $('filter').addEventListener('input',renderManual);$('category').addEventListener('change',renderManual);
-$('mapFilter').addEventListener('change',e=>{if(!map)return;const v=e.target.value;if(v==='all'||v==='manual')map.addLayer(manualLayer);else map.removeLayer(manualLayer);if(v==='all'||v==='nasa')map.addLayer(nasaLayer);else map.removeLayer(nasaLayer)});
+
 load();
+</script>
+
+<script type="module">
+import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js';
+(()=>{
+ const canvas=document.getElementById('globeCanvas'),stage=document.getElementById('globeStage'),info=document.getElementById('globeInfo');
+ if(!canvas||!stage)return;
+ let renderer,scene,camera,earthGroup,earth,markers=[],manual=[],nasa=[],paused=false,drag=false,lastX=0,lastY=0,zoom=4.7,rotX=.28,rotY=0,frame=0;
+ const raycaster=new THREE.Raycaster(),pointer=new THREE.Vector2();
+ const ll=(lat,lon,r=1.56)=>{const a=THREE.MathUtils.degToRad(lat),b=THREE.MathUtils.degToRad(lon);return new THREE.Vector3(r*Math.cos(a)*Math.sin(b),r*Math.sin(a),r*Math.cos(a)*Math.cos(b));};
+ function makeEarthTexture(){
+  const c=document.createElement('canvas');c.width=2048;c.height=1024;const x=c.getContext('2d');
+  const ocean=x.createLinearGradient(0,0,0,1024);ocean.addColorStop(0,'#174c73');ocean.addColorStop(.48,'#0c3559');ocean.addColorStop(1,'#092844');x.fillStyle=ocean;x.fillRect(0,0,2048,1024);
+  for(let y=0;y<1024;y+=8){x.fillStyle='rgba(95,177,207,.018)';x.fillRect(0,y,2048,2);}
+  const shapes=[
+   [[90,170],[150,105],[260,85],[350,125],[390,210],[355,270],[300,285],[270,355],[210,365],[165,300],[120,270]],
+   [[300,365],[360,395],[390,475],[370,560],[335,650],[290,720],[260,640],[270,550],[245,465]],
+   [[470,145],[520,110],[600,125],[635,170],[615,220],[555,235],[505,205]],
+   [[520,245],[585,255],[630,330],[620,430],[570,510],[525,470],[495,375]],
+   [[700,145],[790,95],[900,110],[980,160],[1040,145],[1115,185],[1140,250],[1085,285],[1010,260],[960,315],[885,300],[820,255],[745,250]],
+   [[900,315],[980,330],[1025,410],[1000,500],[950,570],[905,510],[875,420]],
+   [[1120,160],[1190,110],[1300,115],[1370,160],[1460,150],[1540,195],[1590,270],[1535,315],[1450,300],[1395,355],[1320,325],[1250,280],[1170,260]],
+   [[1250,365],[1320,385],[1355,475],[1320,565],[1270,630],[1235,555],[1215,465]],
+   [[1510,520],[1580,500],[1650,530],[1680,590],[1640,635],[1570,620]],
+   [[1710,180],[1780,150],[1840,195],[1810,260],[1740,250]]
+  ];
+  shapes.forEach(poly=>{x.beginPath();poly.forEach((p,i)=>i?x.lineTo(...p):x.moveTo(...p));x.closePath();const g=x.createLinearGradient(0,poly[0][1],0,Math.max(...poly.map(p=>p[1])));g.addColorStop(0,'#49647a');g.addColorStop(.5,'#29465d');g.addColorStop(1,'#18364e');x.fillStyle=g;x.fill();x.strokeStyle='rgba(190,218,235,.35)';x.lineWidth=2;x.stroke();});
+  const ice=x.createRadialGradient(1024,8,12,1024,8,210);ice.addColorStop(0,'rgba(231,246,255,.9)');ice.addColorStop(.55,'rgba(170,216,235,.42)');ice.addColorStop(1,'rgba(170,216,235,0)');x.fillStyle=ice;x.fillRect(800,0,448,250);
+  return new THREE.CanvasTexture(c);
+ }
+ function addGrid(){
+  const mat=new THREE.LineBasicMaterial({color:0x91b9d2,transparent:true,opacity:.22});
+  for(let lat=-60;lat<=60;lat+=30){const pts=[];for(let lon=0;lon<=360;lon+=3)pts.push(ll(lat,lon,1.565));earthGroup.add(new THREE.Line(new THREE.BufferGeometry().setFromPoints(pts),mat));}
+  for(let lon=0;lon<360;lon+=30){const pts=[];for(let lat=-90;lat<=90;lat+=3)pts.push(ll(lat,lon,1.565));earthGroup.add(new THREE.Line(new THREE.BufferGeometry().setFromPoints(pts),mat));}
+  const arctic=[];for(let lon=0;lon<=360;lon+=3)arctic.push(ll(66.56,lon,1.57));
+  earthGroup.add(new THREE.Line(new THREE.BufferGeometry().setFromPoints(arctic),new THREE.LineBasicMaterial({color:0x9be7ff,transparent:true,opacity:.65})));
+ }
+ function clearMarkers(){markers.forEach(m=>earthGroup.remove(m));markers=[];}
+ function marker(lat,lon,color,detail,source){
+  const group=new THREE.Group(),pos=ll(lat,lon,1.585);
+  const dot=new THREE.Mesh(new THREE.SphereGeometry(.025,14,12),new THREE.MeshBasicMaterial({color}));
+  dot.position.copy(pos);group.add(dot);
+  const halo=new THREE.Mesh(new THREE.SphereGeometry(.043,12,10),new THREE.MeshBasicMaterial({color,transparent:true,opacity:.18,depthWrite:false}));
+  halo.position.copy(pos);group.add(halo);
+  group.position.set(0,0,0);group.userData={detail,source};earthGroup.add(group);markers.push(group);
+ }
+ function renderMarkers(){
+  clearMarkers();const f=document.getElementById('mapFilter')?.value||'all';
+  if(f!=='nasa')manual.forEach(e=>{const c=e.coordinates;if(c&&Number.isFinite(Number(c.latitude))&&Number.isFinite(Number(c.longitude)))marker(Number(c.latitude),Number(c.longitude),0x8bd5ff,'<b>'+escapeText(e.title)+'</b><br>'+escapeText(e.date)+' · '+escapeText(e.location)+'<br><small>Ruční katalog · přesnost: '+escapeText(c.precision||'neuvedena')+'</small>','Ruční katalog');});
+  if(f!=='manual')nasa.forEach(e=>{if(Number.isFinite(Number(e.latitude))&&Number.isFinite(Number(e.longitude)))marker(Number(e.latitude),Number(e.longitude),0xffca7a,'<b>NASA/JPL CNEOS</b><br>'+escapeText(e.date_utc)+'<br>Výška: '+(e.altitude_km??'—')+' km<br>Energie: '+(e.estimated_impact_energy_kt??'—')+' kt','NASA/JPL');});
+  info.textContent='Na globusu je '+markers.length+' geograficky umístěných záznamů. Vyberte značku pro podrobnosti.';
+ }
+ function escapeText(v){return String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));}
+ function resize(){const w=Math.max(1,stage.clientWidth),h=Math.max(1,stage.clientHeight),dpr=Math.min(devicePixelRatio||1,2);renderer.setPixelRatio(dpr);renderer.setSize(w,h,false);camera.aspect=w/h;camera.updateProjectionMatrix();renderer.render(scene,camera);}
+ function animate(){frame=requestAnimationFrame(animate);if(!paused&&!drag)rotY+=.0009;earthGroup.rotation.set(rotX,rotY,0);renderer.render(scene,camera);}
+ try{
+  renderer=new THREE.WebGLRenderer({canvas,antialias:true,alpha:true});renderer.setPixelRatio(Math.min(devicePixelRatio||1,2));
+  scene=new THREE.Scene();camera=new THREE.PerspectiveCamera(42,1,.1,100);camera.position.z=zoom;
+  scene.add(new THREE.AmbientLight(0x9ecfff,1.05));const light=new THREE.DirectionalLight(0xffffff,2);light.position.set(4,3,5);scene.add(light);
+  earthGroup=new THREE.Group();scene.add(earthGroup);
+  const texture=makeEarthTexture();earth=new THREE.Mesh(new THREE.SphereGeometry(1.55,128,96),new THREE.MeshPhongMaterial({map:texture,specular:0x5d9eb8,shininess:28}));earthGroup.add(earth);
+  earthGroup.add(new THREE.Mesh(new THREE.SphereGeometry(1.595,96,72),new THREE.MeshBasicMaterial({color:0x45baff,transparent:true,opacity:.09,side:THREE.BackSide,depthWrite:false})));
+  addGrid();resize();new ResizeObserver(resize).observe(stage);window.addEventListener('resize',resize);
+  canvas.addEventListener('pointerdown',e=>{drag=true;lastX=e.clientX;lastY=e.clientY;canvas.setPointerCapture(e.pointerId);});
+  canvas.addEventListener('pointerup',()=>drag=false);canvas.addEventListener('pointercancel',()=>drag=false);
+  canvas.addEventListener('pointermove',e=>{if(!drag)return;rotY+=(e.clientX-lastX)*.008;rotX=Math.max(-1.35,Math.min(1.35,rotX+(e.clientY-lastY)*.008));lastX=e.clientX;lastY=e.clientY;});
+  canvas.addEventListener('wheel',e=>{e.preventDefault();zoom=Math.max(3.2,Math.min(8,zoom+e.deltaY*.004));camera.position.z=zoom;},{passive:false});
+  canvas.addEventListener('click',e=>{const r=canvas.getBoundingClientRect();pointer.set((e.clientX-r.left)/r.width*2-1,-((e.clientY-r.top)/r.height)*2+1);raycaster.setFromCamera(pointer,camera);const hits=raycaster.intersectObjects([earth,...markers.flatMap(m=>m.children)],false);if(!hits.length)return;const hit=hits[0].object;const parent=hit.parent;if(parent?.userData?.detail)info.innerHTML='<b>'+parent.userData.source+'</b><br>'+parent.userData.detail;});
+  document.getElementById('mapFilter')?.addEventListener('change',renderMarkers);
+  document.getElementById('globePause')?.addEventListener('click',e=>{paused=!paused;e.currentTarget.textContent=paused?'▶ Spustit rotaci':'⏸ Pozastavit rotaci';});
+  document.getElementById('globeReset')?.addEventListener('click',()=>{rotX=.28;rotY=0;zoom=4.7;camera.position.z=zoom;});
+  window.addEventListener('x5:anomaly-data',e=>{manual=e.detail.manual||[];nasa=e.detail.nasa||[];renderMarkers();});
+  animate();info.textContent='3D globus připraven. Načítám katalog událostí…';
+ }catch(err){info.textContent='3D globus nelze spustit: '+err.message+' · Je nutná podpora WebGL a připojení k internetu.';}
+})();
 </script>
 </body></html>
