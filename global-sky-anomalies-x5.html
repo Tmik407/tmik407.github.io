@@ -145,21 +145,39 @@ import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.m
   const c=document.createElement('canvas');c.width=2048;c.height=1024;const x=c.getContext('2d');
   const ocean=x.createLinearGradient(0,0,0,1024);ocean.addColorStop(0,'#174c73');ocean.addColorStop(.48,'#0c3559');ocean.addColorStop(1,'#092844');x.fillStyle=ocean;x.fillRect(0,0,2048,1024);
   for(let y=0;y<1024;y+=8){x.fillStyle='rgba(95,177,207,.018)';x.fillRect(0,y,2048,2);}
-  const shapes=[
-   [[90,170],[150,105],[260,85],[350,125],[390,210],[355,270],[300,285],[270,355],[210,365],[165,300],[120,270]],
-   [[300,365],[360,395],[390,475],[370,560],[335,650],[290,720],[260,640],[270,550],[245,465]],
-   [[470,145],[520,110],[600,125],[635,170],[615,220],[555,235],[505,205]],
-   [[520,245],[585,255],[630,330],[620,430],[570,510],[525,470],[495,375]],
-   [[700,145],[790,95],[900,110],[980,160],[1040,145],[1115,185],[1140,250],[1085,285],[1010,260],[960,315],[885,300],[820,255],[745,250]],
-   [[900,315],[980,330],[1025,410],[1000,500],[950,570],[905,510],[875,420]],
-   [[1120,160],[1190,110],[1300,115],[1370,160],[1460,150],[1540,195],[1590,270],[1535,315],[1450,300],[1395,355],[1320,325],[1250,280],[1170,260]],
-   [[1250,365],[1320,385],[1355,475],[1320,565],[1270,630],[1235,555],[1215,465]],
-   [[1510,520],[1580,500],[1650,530],[1680,590],[1640,635],[1570,620]],
-   [[1710,180],[1780,150],[1840,195],[1810,260],[1740,250]]
-  ];
-  shapes.forEach(poly=>{x.beginPath();poly.forEach((p,i)=>i?x.lineTo(...p):x.moveTo(...p));x.closePath();const g=x.createLinearGradient(0,poly[0][1],0,Math.max(...poly.map(p=>p[1])));g.addColorStop(0,'#49647a');g.addColorStop(.5,'#29465d');g.addColorStop(1,'#18364e');x.fillStyle=g;x.fill();x.strokeStyle='rgba(190,218,235,.35)';x.lineWidth=2;x.stroke();});
+  // Kontinenty se dokreslí z lokálních dat Natural Earth 1:110m.
+  // Tím nahradíme původní hrubé schematické polygony skutečnými obrysy pevnin.
   const ice=x.createRadialGradient(1024,8,12,1024,8,210);ice.addColorStop(0,'rgba(231,246,255,.9)');ice.addColorStop(.55,'rgba(170,216,235,.42)');ice.addColorStop(1,'rgba(170,216,235,0)');x.fillStyle=ice;x.fillRect(800,0,448,250);
-  return new THREE.CanvasTexture(c);
+  const texture=new THREE.CanvasTexture(c);
+  fetch('./global-sky-anomalies-x5/ne_110m_land.geojson',{cache:'force-cache'})
+   .then(response=>{if(!response.ok)throw new Error('Natural Earth HTTP '+response.status);return response.json();})
+   .then(data=>{
+    if(!Array.isArray(data.features)||!data.features.length)throw new Error('Geografická data nemají žádné prvky');
+    const land=c.getContext('2d');
+    land.lineJoin='round';land.lineCap='round';
+    const px=lon=>(Number(lon)+180)/360*c.width;
+    const py=lat=>(90-Number(lat))/180*c.height;
+    let count=0;
+    for(const feature of data.features){
+     const geometry=feature.geometry;if(!geometry)continue;
+     const polygons=geometry.type==='Polygon'?[geometry.coordinates]:geometry.type==='MultiPolygon'?geometry.coordinates:[];
+     for(const polygon of polygons){
+      land.beginPath();
+      for(const ring of polygon){
+       if(!ring||ring.length<3)continue;
+       ring.forEach(([lon,lat],i)=>{const x=px(lon),y=py(lat);if(i===0)land.moveTo(x,y);else land.lineTo(x,y);});
+       land.closePath();
+      }
+      land.fillStyle='#49677b';land.fill('evenodd');
+      land.strokeStyle='rgba(203,225,237,.48)';land.lineWidth=1.6;land.stroke();count++;
+     }
+    }
+    texture.needsUpdate=true;
+    const label=document.getElementById('globeInfo');
+    if(label)label.textContent='3D globus · kontinenty Natural Earth 1:110m načteny · '+count+' pobřežních polygonů.';
+   })
+   .catch(error=>{console.warn('Natural Earth X-5:',error);const label=document.getElementById('globeInfo');if(label)label.textContent='3D globus běží, ale přesné obrysy kontinentů se nepodařilo načíst: '+error.message;});
+  return texture;
  }
  function addGrid(){
   const mat=new THREE.LineBasicMaterial({color:0x91b9d2,transparent:true,opacity:.22});
