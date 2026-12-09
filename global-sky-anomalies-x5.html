@@ -236,7 +236,7 @@ import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.m
 (()=>{
  const canvas=document.getElementById('globeCanvas'),stage=document.getElementById('globeStage'),info=document.getElementById('globeInfo');
  if(!canvas||!stage)return;
- let renderer,scene,camera,earthGroup,earth,markers=[],manual=[],nasa=[],paused=false,drag=false,lastX=0,lastY=0,zoom=4.7,rotX=.28,rotY=0,frame=0;
+ let renderer,scene,camera,earthGroup,earth,markers=[],manual=[],nasa=[],paused=false,drag=false,userZoomed=false,lastX=0,lastY=0,zoom=4.7,rotX=.28,rotY=0,frame=0;
  const raycaster=new THREE.Raycaster(),pointer=new THREE.Vector2();
  const ll=(lat,lon,r=1.56)=>{const a=THREE.MathUtils.degToRad(lat),b=THREE.MathUtils.degToRad(lon);return new THREE.Vector3(r*Math.cos(a)*Math.sin(b),r*Math.sin(a),r*Math.cos(a)*Math.cos(b));};
  function makeEarthTexture(){
@@ -325,7 +325,7 @@ import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.m
   info.textContent='Na globusu je '+total+' záznamů v '+markers.length+' značkách. Číslo ve značce udává počet blízkých záznamů. Vyberte značku pro podrobnosti.';
  }
  function escapeText(v){return String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));}
- function resize(){const w=Math.max(1,stage.clientWidth),h=Math.max(1,stage.clientHeight),dpr=Math.min(devicePixelRatio||1,2);renderer.setPixelRatio(dpr);renderer.setSize(w,h,false);camera.aspect=w/h;camera.updateProjectionMatrix();renderer.render(scene,camera);}
+ function resize(){const w=Math.max(1,stage.clientWidth),h=Math.max(1,stage.clientHeight),dpr=Math.min(devicePixelRatio||1,2);if(!userZoomed){zoom=window.matchMedia('(max-width: 680px)').matches?5.9:4.7;camera.position.z=zoom;}renderer.setPixelRatio(dpr);renderer.setSize(w,h,false);camera.aspect=w/h;camera.updateProjectionMatrix();renderer.render(scene,camera);}
  function animate(){frame=requestAnimationFrame(animate);if(!paused&&!drag)rotY+=.0009;earthGroup.rotation.set(rotX,rotY,0);renderer.render(scene,camera);}
  try{
   renderer=new THREE.WebGLRenderer({canvas,antialias:true,alpha:true});renderer.setPixelRatio(Math.min(devicePixelRatio||1,2));
@@ -338,11 +338,11 @@ import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.m
   canvas.addEventListener('pointerdown',e=>{drag=true;lastX=e.clientX;lastY=e.clientY;canvas.setPointerCapture(e.pointerId);});
   canvas.addEventListener('pointerup',()=>drag=false);canvas.addEventListener('pointercancel',()=>drag=false);
   canvas.addEventListener('pointermove',e=>{if(!drag)return;rotY+=(e.clientX-lastX)*.008;rotX=Math.max(-1.35,Math.min(1.35,rotX+(e.clientY-lastY)*.008));lastX=e.clientX;lastY=e.clientY;});
-  canvas.addEventListener('wheel',e=>{e.preventDefault();zoom=Math.max(3.2,Math.min(8,zoom+e.deltaY*.004));camera.position.z=zoom;},{passive:false});
+  canvas.addEventListener('wheel',e=>{e.preventDefault();userZoomed=true;zoom=Math.max(3.2,Math.min(8,zoom+e.deltaY*.004));camera.position.z=zoom;},{passive:false});
   canvas.addEventListener('click',e=>{const r=canvas.getBoundingClientRect();pointer.set((e.clientX-r.left)/r.width*2-1,-((e.clientY-r.top)/r.height)*2+1);raycaster.setFromCamera(pointer,camera);const hits=raycaster.intersectObjects(markers.flatMap(m=>m.children),false);if(!hits.length)return;const parent=hits[0].object.parent;if(parent?.userData?.detail)info.innerHTML='<b>'+parent.userData.source+' · '+parent.userData.items.length+' záznamů</b><br>'+parent.userData.detail;});
   document.getElementById('mapFilter')?.addEventListener('change',renderMarkers);
   document.getElementById('globePause')?.addEventListener('click',e=>{paused=!paused;e.currentTarget.textContent=paused?'▶ Spustit rotaci':'⏸ Pozastavit rotaci';});
-  document.getElementById('globeReset')?.addEventListener('click',()=>{rotX=.28;rotY=0;zoom=4.7;camera.position.z=zoom;});
+  document.getElementById('globeReset')?.addEventListener('click',()=>{rotX=.28;rotY=0;userZoomed=false;zoom=window.matchMedia('(max-width: 680px)').matches?5.9:4.7;camera.position.z=zoom;});
   window.addEventListener('x5:anomaly-data',e=>{manual=e.detail.manual||[];nasa=e.detail.nasa||[];renderMarkers();});if(window.x5AnomalyData){manual=window.x5AnomalyData.manual||[];nasa=window.x5AnomalyData.nasa||[];renderMarkers();}
   animate();info.textContent='3D globus připraven. Načítám katalog událostí…';
  }catch(err){info.textContent='3D globus nelze spustit: '+err.message+' · Je nutná podpora WebGL a připojení k internetu.';}
