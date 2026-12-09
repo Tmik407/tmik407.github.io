@@ -238,7 +238,7 @@ function renderCatalogComparison(){
   if(matches.length){matches.forEach(x=>card.append(node('div','Možná shoda: '+x.n.id+' · rozdíl data '+x.dayDiff.toFixed(0)+' dní · '+Math.round(x.km)+' km','freshok')));}
   else card.append(node('div','Bez shody v nastaveném časovém a prostorovém limitu.','freshwarn'));
   if(nearest)card.append(node('div','Nejbližší záznam NASA/JPL: '+nearest.n.id+' · '+Math.round(nearest.km)+' km','small'));
-  const btn=node('button','Zobrazit detail a porovnání','gallery-action');btn.type='button';btn.dataset.compareDetail=event.id;card.append(btn);root.append(card);
+  const btn=node('button','Zobrazit detail a porovnání','gallery-action');btn.type='button';btn.setAttribute('aria-label','Otevřít detail a porovnání: '+(event.title||event.id));btn.addEventListener('click',()=>{try{openCatalogCompareDetail(String(event.id));}catch(err){console.error('X-5 comparison detail error:',err);const foot=$('catalogCompareFoot');if(foot)foot.textContent='Detail se nepodařilo otevřít: '+(err?.message||'neznámá chyba')+'. Obnovte stránku a zkuste to znovu.';}});card.append(btn);root.append(card);
  });
  $('catalogCompareFoot').textContent='Pravidlo možné shody: rozdíl kalendářního data nejvýše 1 den a vzdálenost nejvýše 500 km. Nejbližší záznam se zobrazuje i mimo tento limit. Čas ručního hlášení je uveden přesně podle katalogu; časové pásmo není u všech hlášení doloženo, proto se přesný hodinový rozdíl neodhaduje.';
 }
@@ -340,7 +340,6 @@ function showTimelineDetail(key){
  timelineModal.hidden=false;document.body.style.overflow='hidden';$('timelineDetailClose').focus();
 }
 function closeTimelineDetail(){timelineModal.hidden=true;timelineDetailBody.replaceChildren();document.body.style.overflow='';}
-$('catalogCompareRows').addEventListener('click',e=>{const b=e.target.closest('[data-compare-detail]');if(b)openCatalogCompareDetail(b.dataset.compareDetail);});
 $('catalogCompareClose').addEventListener('click',closeCatalogCompareDetail);
 $('catalogCompareModal').addEventListener('click',e=>{if(e.target===$('catalogCompareModal'))closeCatalogCompareDetail();});
 $('timelineList').addEventListener('click',e=>{const button=e.target.closest('[data-timeline-detail]');if(button)showTimelineDetail(button.dataset.timelineDetail);});
