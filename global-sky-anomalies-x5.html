@@ -96,6 +96,7 @@ footer{border-top:1px solid var(--line);margin-top:26px;padding-top:16px;color:v
 <section class="section panel" id="analyticsPanel"><h2>📊 Analytický panel X-5 · denní a měsíční vývoj</h2><p class="small">Počet evidovaných záznamů za posledních 12 kalendářních měsíců. Zdroje jsou rozděleny na ruční katalog a NASA/JPL CNEOS.</p><div class="freshgrid" id="analyticsSummary"><div class="freshitem">Načítám statistiku…</div></div><div class="analytics-legend"><span><i style="background:#8bd5ff"></i>Ruční katalog</span><span><i style="background:#ffca7a"></i>NASA/JPL</span></div><h3>Vývoj po dnech</h3><div class="controls"><label for="dailyRange" class="small">Zobrazit období:</label><select id="dailyRange" aria-label="Období denního grafu"><option value="30" selected>30 dní</option><option value="90">90 dní</option><option value="365">365 dní</option></select></div><div id="dailySummary" class="small">Načítám denní přehled…</div><div id="dailyChart" class="analytics-chart" role="img" aria-label="Denní počet záznamů"><div class="analytics-empty">Čekám na data…</div></div><h3 style="margin-top:20px">Vývoj po měsících · posledních 12 měsíců</h3><div id="monthlyChart" class="analytics-chart" role="img" aria-label="Měsíční počet záznamů za posledních 12 měsíců"><div class="analytics-empty">Čekám na data…</div></div><p class="small" id="analyticsFoot"></p></section>
 <section class="section panel" id="catalogComparePanel"><h2>🔎 Porovnání katalogů · ruční hlášení a NASA/JPL</h2><p class="small">Automatické vyhledání možných shod podle data (±1 den) a vzdálenosti souřadnic (do 500 km). Výsledek označuje pouze kandidáta ke kontrole, nikoli potvrzení totožnosti událostí.</p><div class="freshgrid" id="catalogCompareSummary"><div class="freshitem">Čekám na data…</div></div><div id="catalogCompareRows" class="freshgrid" style="margin-top:12px"><div class="freshitem">Načítám porovnání…</div></div><p class="small" id="catalogCompareFoot"></p></section>
 <section class="section panel" id="timelinePanel"><h2>🕒 Časová osa událostí X-5</h2><p class="small">Společný chronologický přehled ručního katalogu a NASA/JPL CNEOS. Filtr období se vztahuje k aktuálnímu datu zařízení.</p><div class="controls"><select id="timelineRange" aria-label="Období časové osy"><option value="7">Posledních 7 dní</option><option value="30">Posledních 30 dní</option><option value="90">Posledních 90 dní</option><option value="all" selected>Celý archiv</option></select></div><div class="freshgrid" id="timelineSummary"><div class="freshitem">Načítám souhrn…</div></div><div id="timelineList" class="timeline-list" style="margin-top:12px"><div class="timeline-empty">Načítám události…</div></div><p class="small" id="timelineFoot"></p></section>
+<div id="catalogCompareModal" class="detail-modal" hidden role="dialog" aria-modal="true" aria-labelledby="catalogCompareTitle"><div class="detail-modal-card"><div class="detail-modal-head"><h2 id="catalogCompareTitle">Analýza události</h2><button id="catalogCompareClose" type="button" aria-label="Zavřít detail">✕</button></div><div id="catalogCompareBody" class="detail-modal-body"></div></div></div>
 <div id="timelineDetailModal" class="detail-modal" hidden role="dialog" aria-modal="true" aria-labelledby="timelineDetailTitle"><div class="detail-modal-card"><div class="detail-modal-head"><h2 id="timelineDetailTitle">Detail události</h2><button id="timelineDetailClose" type="button" aria-label="Zavřít detail">✕</button></div><div id="timelineDetailBody" class="detail-modal-body"></div></div></div>
 
 
@@ -219,14 +220,47 @@ function haversineKm(a,b){const rad=x=>x*Math.PI/180,R=6371,dLat=rad(b.latitude-
 function renderCatalogComparison(){
  const manualGeo=manual.filter(e=>e.coordinates&&Number.isFinite(Number(e.coordinates.latitude))&&Number.isFinite(Number(e.coordinates.longitude)));
  const nasaGeo=nasa.filter(e=>Number.isFinite(Number(e.latitude))&&Number.isFinite(Number(e.longitude)));
- const pairs=[];const rows=[];
- manualGeo.forEach(m=>{const md=new Date(m.date+'T00:00:00Z');const matches=[];nasaGeo.forEach(n=>{const nd=new Date(n.date_utc);if(Number.isNaN(md.getTime())||Number.isNaN(nd.getTime()))return;const dayDiff=Math.abs(md.getTime()-nd.getTime())/86400000;const km=haversineKm({latitude:Number(m.coordinates.latitude),longitude:Number(m.coordinates.longitude)},{latitude:Number(n.latitude),longitude:Number(n.longitude)});if(dayDiff<=1&&km<=500){const match={manual:m,nasa:n,dayDiff,km};matches.push(match);pairs.push(match);}});rows.push({event:m,matches});});
+ const rows=[];
+ manualGeo.forEach(m=>{
+  const md=new Date(m.date+'T00:00:00Z');
+  const candidates=nasaGeo.map(n=>{const nd=new Date(n.date_utc);const km=haversineKm({latitude:Number(m.coordinates.latitude),longitude:Number(m.coordinates.longitude)},{latitude:Number(n.latitude),longitude:Number(n.longitude)});const dayDiff=Number.isNaN(md.getTime())||Number.isNaN(nd.getTime())?null:Math.abs(md.getTime()-Date.UTC(nd.getUTCFullYear(),nd.getUTCMonth(),nd.getUTCDate()))/86400000;return {n,km,dayDiff};}).sort((a,b)=>a.km-b.km);
+  const nearest=candidates[0]||null,matches=candidates.filter(x=>x.dayDiff!==null&&x.dayDiff<=1&&x.km<=500);
+  rows.push({event:m,nearest,matches});
+ });
+ const pairs=rows.reduce((n,r)=>n+r.matches.length,0);
  const summary=$('catalogCompareSummary');if(!summary)return;summary.replaceChildren();
- [[manual.length,'Ruční záznamy'],[manualGeo.length,'S polohou'],[nasa.length,'Záznamy NASA/JPL'],[pairs.length,'Možné shody']].forEach(([v,label])=>{const card=node('div',undefined,'freshitem');card.append(node('b',label));card.append(node('div',String(v),'big'));summary.append(card);});
+ [[manual.length,'Ruční záznamy'],[manualGeo.length,'S polohou'],[nasa.length,'Záznamy NASA/JPL'],[pairs,'Možné shody']].forEach(([v,label])=>{const card=node('div',undefined,'freshitem');card.append(node('b',label));card.append(node('div',String(v),'big'));summary.append(card);});
  const root=$('catalogCompareRows');root.replaceChildren();
- rows.forEach(({event,matches})=>{const card=node('div',undefined,'freshitem');card.append(node('b',event.title||event.id));card.append(node('div',event.date+' · '+(event.location||'Lokalita neuvedena'),'small'));if(matches.length){matches.forEach(x=>{card.append(node('div','Možná shoda: '+x.nasa.id+' · rozdíl '+x.dayDiff.toFixed(2)+' dne · '+Math.round(x.km)+' km','freshok'));});}else{card.append(node('div','Bez shody v nastaveném časovém a prostorovém limitu.','freshwarn'));}root.append(card);});
- $('catalogCompareFoot').textContent='Pravidlo: rozdíl kalendářního data nejvýše 1 den a vzdálenost nejvýše 500 km. Čas v ručním katalogu nemusí být UTC; proto se používá širší denní okno. Neshoda neznamená, že událost nemá souvislost — může chybět v omezeném archivu NASA/JPL.';
+ rows.forEach(({event,nearest,matches})=>{
+  const card=node('article',undefined,'freshitem');
+  card.append(node('b',event.title||event.id));
+  card.append(node('div',event.date+' · '+(event.location||'Lokalita neuvedena'),'small'));
+  if(matches.length){matches.forEach(x=>card.append(node('div','Možná shoda: '+x.n.id+' · rozdíl data '+x.dayDiff.toFixed(0)+' dní · '+Math.round(x.km)+' km','freshok')));}
+  else card.append(node('div','Bez shody v nastaveném časovém a prostorovém limitu.','freshwarn'));
+  if(nearest)card.append(node('div','Nejbližší záznam NASA/JPL: '+nearest.n.id+' · '+Math.round(nearest.km)+' km','small'));
+  const btn=node('button','Zobrazit detail a porovnání','gallery-action');btn.type='button';btn.dataset.compareDetail=event.id;card.append(btn);root.append(card);
+ });
+ $('catalogCompareFoot').textContent='Pravidlo možné shody: rozdíl kalendářního data nejvýše 1 den a vzdálenost nejvýše 500 km. Nejbližší záznam se zobrazuje i mimo tento limit. Čas ručního hlášení je uveden přesně podle katalogu; časové pásmo není u všech hlášení doloženo, proto se přesný hodinový rozdíl neodhaduje.';
 }
+function openCatalogCompareDetail(id){
+ const m=manual.find(e=>String(e.id)===id);if(!m)return;
+ const body=$('catalogCompareBody');body.replaceChildren();
+ const add=(label,value)=>{const box=node('div',undefined,'detail-field');box.append(node('b',label),node('span',String(value??'—')));body.append(box);};
+ $('catalogCompareTitle').textContent=m.title||'Detail události';
+ add('ID ručního záznamu',m.id);add('Datum',m.date);add('Čas uvedený v hlášení',m.time_utc?m.time_utc+' (časové pásmo není u všech hlášení ověřeno)':'Neuveden');add('Lokalita',m.location||'Neuvedena');add('Souřadnice',m.coordinates?Number(m.coordinates.latitude).toFixed(4)+'°, '+Number(m.coordinates.longitude).toFixed(4)+'° ('+(m.coordinates.precision||'přesnost neuvedena')+')':'Neuvedeny');add('Stav ověření',m.status||'Neuveden');add('Popis',m.description||'Bez popisu');add('Vyhodnocení',m.explanation||'Neuvedeno');
+ const nasaGeo=nasa.filter(e=>Number.isFinite(Number(e.latitude))&&Number.isFinite(Number(e.longitude))).map(n=>({n,km:haversineKm({latitude:Number(m.coordinates.latitude),longitude:Number(m.coordinates.longitude)},{latitude:Number(n.latitude),longitude:Number(n.longitude)}),dayDiff:Math.abs(Date.parse(m.date+'T00:00:00Z')-Date.parse(n.date_utc.slice(0,10)+'T00:00:00Z'))/86400000})).sort((a,b)=>a.km-b.km);
+ const nearest=nasaGeo[0];
+ const section=node('section',undefined,'detail-block');section.append(node('h3','Nejbližší záznam NASA/JPL'));
+ if(nearest){
+  const n=nearest.n;section.append(node('p','ID: '+n.id));section.append(node('p','Datum a čas NASA/JPL (UTC): '+n.date_utc));section.append(node('p','Souřadnice NASA/JPL: '+Number(n.latitude).toFixed(2)+'°, '+Number(n.longitude).toFixed(2)+'°'));section.append(node('p','Vzdálenost: '+Math.round(nearest.km)+' km'));section.append(node('p','Rozdíl kalendářního data: '+nearest.dayDiff.toFixed(0)+' dní'));section.append(node('p','Výška: '+(n.altitude_km??'neuvedena')+' km · rychlost: '+(n.velocity_km_s??'neuvedena')+' km/s'));
+  const link=node('a','Oficiální zdroj NASA/JPL CNEOS');link.href=n.source_url||'https://cneos.jpl.nasa.gov/fireballs/';link.target='_blank';link.rel='noopener';section.append(link);
+ }else section.append(node('p','V archivu NASA/JPL není dostupný záznam se souřadnicemi pro prostorové porovnání.'));
+ body.append(section);
+ const note=node('p','Poznámka: vzdálenost je přímá vzdálenost mezi uvedenými souřadnicemi. Rozdíl data porovnává kalendářní data; přesný hodinový rozdíl se neuvádí, protože časové pásmo ručního hlášení není vždy známo. Nejbližší záznam není automaticky shodná událost.','small');body.append(note);
+ $('catalogCompareModal').hidden=false;document.body.style.overflow='hidden';$('catalogCompareClose').focus();
+}
+function closeCatalogCompareDetail(){$('catalogCompareModal').hidden=true;$('catalogCompareBody').replaceChildren();document.body.style.overflow='';}
+
 function timelineDate(e,source){return source==='manual'?e.date:e.date_utc;}
 function renderTimeline(){
  const range=$('timelineRange')?.value||'all',now=new Date();let rows=[];
@@ -306,10 +340,13 @@ function showTimelineDetail(key){
  timelineModal.hidden=false;document.body.style.overflow='hidden';$('timelineDetailClose').focus();
 }
 function closeTimelineDetail(){timelineModal.hidden=true;timelineDetailBody.replaceChildren();document.body.style.overflow='';}
+$('catalogCompareRows').addEventListener('click',e=>{const b=e.target.closest('[data-compare-detail]');if(b)openCatalogCompareDetail(b.dataset.compareDetail);});
+$('catalogCompareClose').addEventListener('click',closeCatalogCompareDetail);
+$('catalogCompareModal').addEventListener('click',e=>{if(e.target===$('catalogCompareModal'))closeCatalogCompareDetail();});
 $('timelineList').addEventListener('click',e=>{const button=e.target.closest('[data-timeline-detail]');if(button)showTimelineDetail(button.dataset.timelineDetail);});
 $('timelineDetailClose').addEventListener('click',closeTimelineDetail);
 timelineModal.addEventListener('click',e=>{if(e.target===timelineModal)closeTimelineDetail();});
-document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!timelineModal.hidden)closeTimelineDetail();});
+document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!timelineModal.hidden)closeTimelineDetail();if(e.key==='Escape'&&!$('catalogCompareModal').hidden)closeCatalogCompareDetail();});
 $('filter').addEventListener('input',renderManual);$('category').addEventListener('change',renderManual);$('timelineRange').addEventListener('change',renderTimeline);
 $('galleryCountry').addEventListener('change',renderEventGallery);$('galleryType').addEventListener('change',renderEventGallery);
 const galleryViewer=$('galleryViewer'),galleryViewerContent=$('galleryViewerContent');function closeGalleryViewer(){galleryViewer.hidden=true;galleryViewerContent.replaceChildren();document.body.style.overflow='';}function openGalleryViewer(kind,value,title,alt){galleryViewerContent.replaceChildren();if(kind==='image'){const img=node('img');img.src=value;img.alt=alt||title;galleryViewerContent.append(img);}else{const frame=node('iframe');frame.src='https://www.youtube-nocookie.com/embed/'+encodeURIComponent(value)+'?autoplay=1';frame.title=title;frame.allow='accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share';frame.allowFullscreen=true;galleryViewerContent.append(frame);} $('galleryViewerCaption').textContent=title||'';galleryViewer.hidden=false;document.body.style.overflow='hidden';$('galleryViewerClose').focus();}
