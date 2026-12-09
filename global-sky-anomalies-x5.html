@@ -43,6 +43,24 @@ footer{border-top:1px solid var(--line);margin-top:26px;padding-top:16px;color:v
 #analyticsPanel .analytics-row{min-height:24px}
 #analyticsPanel .analytics-track{min-height:18px}
 @media(max-width:680px){#analyticsPanel .analytics-row{grid-template-columns:52px minmax(0,1fr) 30px;gap:6px}#analyticsPanel .analytics-month{font-size:.72rem}}
+
+/* X-5 event detail cards */
+.timeline-item{cursor:default}
+.timeline-detail-button{margin-top:10px;padding:8px 12px;border:1px solid var(--line);border-radius:8px;background:#18334d;color:var(--text);font-weight:650;cursor:pointer}
+.timeline-detail-button:hover{background:#244766}
+.detail-modal{position:fixed;inset:0;z-index:10000;background:rgba(2,8,18,.82);display:flex;align-items:center;justify-content:center;padding:16px}
+.detail-modal[hidden]{display:none}
+.detail-modal-card{width:min(760px,100%);max-height:min(86vh,900px);overflow:auto;background:#122238;border:1px solid var(--line);border-radius:16px;box-shadow:0 20px 70px rgba(0,0,0,.5);padding:18px}
+.detail-modal-head{display:flex;justify-content:space-between;align-items:flex-start;gap:12px;border-bottom:1px solid var(--line);padding-bottom:10px}
+.detail-modal-head h2{margin:0;font-size:1.2rem}
+#timelineDetailClose{border:1px solid var(--line);border-radius:8px;background:#203b56;color:var(--text);padding:7px 11px;font-size:1rem}
+.detail-modal-body{display:grid;gap:12px;padding-top:14px}
+.detail-block{background:#0d1a2b;border:1px solid var(--line);border-radius:10px;padding:12px;overflow-wrap:anywhere}
+.detail-block h3{margin:0 0 8px;font-size:.95rem;color:var(--accent)}
+.detail-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.detail-field{font-size:.9rem}.detail-field b{display:block;color:var(--muted);font-size:.78rem;margin-bottom:3px}
+.detail-sources{display:grid;gap:8px}.detail-sources a{color:#8bd5ff;overflow-wrap:anywhere}
+@media(max-width:600px){.detail-modal{padding:8px}.detail-modal-card{padding:13px;max-height:92vh}.detail-grid{grid-template-columns:1fr}}
 </style>
 </head>
 <body><div class="wrap">
@@ -77,6 +95,8 @@ footer{border-top:1px solid var(--line);margin-top:26px;padding-top:16px;color:v
 </div><p class="small" id="freshNote">Čerstvost importu a stáří samotné události jsou dvě různé věci.</p></section>
 <section class="section panel" id="analyticsPanel"><h2>📊 Analytický panel X-5 · denní a měsíční vývoj</h2><p class="small">Počet evidovaných záznamů za posledních 12 kalendářních měsíců. Zdroje jsou rozděleny na ruční katalog a NASA/JPL CNEOS.</p><div class="freshgrid" id="analyticsSummary"><div class="freshitem">Načítám statistiku…</div></div><div class="analytics-legend"><span><i style="background:#8bd5ff"></i>Ruční katalog</span><span><i style="background:#ffca7a"></i>NASA/JPL</span></div><h3>Vývoj po dnech</h3><div class="controls"><label for="dailyRange" class="small">Zobrazit období:</label><select id="dailyRange" aria-label="Období denního grafu"><option value="30" selected>30 dní</option><option value="90">90 dní</option><option value="365">365 dní</option></select></div><div id="dailySummary" class="small">Načítám denní přehled…</div><div id="dailyChart" class="analytics-chart" role="img" aria-label="Denní počet záznamů"><div class="analytics-empty">Čekám na data…</div></div><h3 style="margin-top:20px">Vývoj po měsících · posledních 12 měsíců</h3><div id="monthlyChart" class="analytics-chart" role="img" aria-label="Měsíční počet záznamů za posledních 12 měsíců"><div class="analytics-empty">Čekám na data…</div></div><p class="small" id="analyticsFoot"></p></section>
 <section class="section panel" id="timelinePanel"><h2>🕒 Časová osa událostí X-5</h2><p class="small">Společný chronologický přehled ručního katalogu a NASA/JPL CNEOS. Filtr období se vztahuje k aktuálnímu datu zařízení.</p><div class="controls"><select id="timelineRange" aria-label="Období časové osy"><option value="7">Posledních 7 dní</option><option value="30">Posledních 30 dní</option><option value="90">Posledních 90 dní</option><option value="all" selected>Celý archiv</option></select></div><div class="freshgrid" id="timelineSummary"><div class="freshitem">Načítám souhrn…</div></div><div id="timelineList" class="timeline-list" style="margin-top:12px"><div class="timeline-empty">Načítám události…</div></div><p class="small" id="timelineFoot"></p></section>
+<div id="timelineDetailModal" class="detail-modal" hidden role="dialog" aria-modal="true" aria-labelledby="timelineDetailTitle"><div class="detail-modal-card"><div class="detail-modal-head"><h2 id="timelineDetailTitle">Detail události</h2><button id="timelineDetailClose" type="button" aria-label="Zavřít detail">✕</button></div><div id="timelineDetailBody" class="detail-modal-body"></div></div></div>
+
 
 <section class="section panel" id="eventGallery"><h2>🖼️ Galerie zachycených událostí</h2><p class="small">Publikované snímky a videozáznamy přiřazené ke konkrétním událostem v ručním katalogu. Každá karta uvádí původní zdroj a stav ověření. U NASA/JPL se zobrazuje také oficiální záznam trajektorie, pokud není k dispozici samostatná fotografie.</p><div class="controls gallery-controls"><select id="galleryCountry" aria-label="Filtrovat galerii podle země"><option value="">Všechny země</option><option value="Japonsko">Japonsko</option><option value="USA">USA</option><option value="Hongkong">Hongkong</option></select><select id="galleryType" aria-label="Filtrovat galerii podle typu"><option value="">Všechny typy</option><option value="image">Fotografie a náhledy</option><option value="video">Videozáznamy</option><option value="trajectory">Trajektorie a schémata</option></select></div><div id="eventGalleryGrid" class="gallery-grid"><div class="analytics-empty">Načítám galerii…</div></div><p class="small" id="galleryFoot"></p><div id="galleryViewer" class="gallery-viewer" hidden role="dialog" aria-modal="true" aria-label="Prohlížeč snímků a videí"><div class="gallery-viewer-box"><button type="button" id="galleryViewerClose" class="gallery-viewer-close" aria-label="Zavřít">✕ Zavřít</button><div id="galleryViewerContent"></div><div id="galleryViewerCaption" class="gallery-viewer-caption"></div></div></div></section>
 <section class="section panel" id="verificationPanel">
@@ -207,7 +227,7 @@ function renderTimeline(){
  [[filtered.length,'Události v období'],[manualN,'Ruční katalog'],[nasaN,'NASA/JPL'],[rows.length,'Celý archiv']].forEach(([n,label])=>{const card=node('div',undefined,'freshitem');card.append(node('b',label));card.append(node('div',String(n),'big'));summary.append(card);});
  const list=$('timelineList');list.replaceChildren();
  if(!filtered.length)list.append(node('div','Pro vybrané období nejsou v dostupných datech žádné události.','timeline-empty'));
- filtered.slice(0,150).forEach(e=>{const card=node('article',undefined,'timeline-item'),date=node('div',shortDate(e.raw),'timeline-date'),body=node('div');body.append(node('strong',e.title));body.append(node('div',e.location+' · '+e.status,'small'));if(e.description)body.append(node('p',e.description,'small'));const meta=node('div',undefined,'timeline-meta');meta.append(node('span',e.source,'tag'));meta.append(node('span',e.category,'tag'));body.append(meta);if(e.url){const a=node('a','Zdroj NASA/JPL');a.href=e.url;a.target='_blank';a.rel='noopener';body.append(a);}card.append(date,body);list.append(card);});
+ filtered.slice(0,150).forEach(e=>{const card=node('article',undefined,'timeline-item'),date=node('div',shortDate(e.raw),'timeline-date'),body=node('div');body.append(node('strong',e.title));body.append(node('div',e.location+' · '+e.status,'small'));if(e.description)body.append(node('p',e.description,'small'));const meta=node('div',undefined,'timeline-meta');meta.append(node('span',e.source,'tag'));meta.append(node('span',e.category,'tag'));body.append(meta);if(e.url){const a=node('a','Zdroj NASA/JPL');a.href=e.url;a.target='_blank';a.rel='noopener';body.append(a);}const detail=node('button','Zobrazit kompletní kartu','timeline-detail-button');detail.type='button';detail.dataset.timelineDetail=e.source==='NASA/JPL'?'nasa:'+String(e.id||''):'manual:'+String(e.id||'');body.append(detail);card.append(date,body);list.append(card);});
  $('timelineFoot').textContent='Zobrazeno '+Math.min(filtered.length,150)+' z '+filtered.length+' událostí ve zvoleném období. Počty vycházejí pouze z načtených veřejných dat; archiv NASA/JPL není úplným ani živým přehledem všech událostí.';
 }
 function escapeHtml(value){return String(value??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
@@ -242,6 +262,41 @@ async function load(){
  renderManual();renderNasa();renderFreshness();renderContinents();renderTimeline();renderMonthlyAnalytics();renderEventGallery();window.x5AnomalyData={manual,nasa};window.dispatchEvent(new CustomEvent("x5:anomaly-data",{detail:window.x5AnomalyData}));
 }
 $('dailyRange')?.addEventListener('change',renderMonthlyAnalytics);
+const timelineModal=$('timelineDetailModal'),timelineDetailBody=$('timelineDetailBody');
+function detailField(label,value){const box=node('div',undefined,'detail-field');box.append(node('b',label),node('span',String(value??'—')));return box;}
+function showTimelineDetail(key){
+ const [kind,...idParts]=key.split(':'),id=idParts.join(':'),event=(kind==='nasa'?nasa:manual).find(x=>String(x.id||'')===id);if(!event)return;
+ timelineDetailBody.replaceChildren();
+ const addBlock=(title,children)=>{const block=node('section',undefined,'detail-block');block.append(node('h3',title));if(Array.isArray(children))children.forEach(x=>block.append(x));else block.append(children);timelineDetailBody.append(block);};
+ const title=kind==='nasa'?'NASA/JPL CNEOS – detail záznamu':'Ruční katalog X-5 – detail pozorování';
+ $('timelineDetailTitle').textContent=kind==='nasa'?'Bolid NASA/JPL CNEOS':'Detail pozorování X-5';
+ const date=kind==='nasa'?(event.date_utc||'Datum neuvedeno'):(event.date||'Datum neuvedeno');
+ const fields=node('div',undefined,'detail-grid');
+ fields.append(detailField('Identifikátor',event.id||'—'),detailField('Datum a čas UTC',date+(kind==='manual'&&event.time_utc?' · '+event.time_utc:'')),detailField('Zdroj',kind==='nasa'?'NASA/JPL CNEOS':'Ruční katalog X-5'),detailField('Kategorie',event.category||event.source||'—'),detailField('Stav / ověření',event.status||'Stav neuveden'));
+ if(kind==='manual'){
+  fields.append(detailField('Lokalita',event.location||'—'));
+  if(event.coordinates){fields.append(detailField('Zeměpisná šířka',event.coordinates.latitude),detailField('Zeměpisná délka',event.coordinates.longitude),detailField('Přesnost souřadnic',event.coordinates.precision||'Neuvedena'));}
+ }else{
+  fields.append(detailField('Zeměpisná šířka',event.latitude),detailField('Zeměpisná délka',event.longitude),detailField('Výška',event.altitude_km!=null?event.altitude_km+' km':'Neuvedena'),detailField('Odhad energie',event.estimated_impact_energy_kt!=null?event.estimated_impact_energy_kt+' kt':'Neuveden'),detailField('Vyzařovaná energie',event.radiated_energy_1e10_j!=null?event.radiated_energy_1e10_j+' × 10¹⁰ J':'Neuvedena'),detailField('Rychlost',event.velocity_km_s!=null?event.velocity_km_s+' km/s':'Neuvedena'),detailField('Přesnost souřadnic',event.coordinates_precision||'Neuvedena'));
+ }
+ addBlock('Základní údaje',fields);
+ if(event.description)addBlock('Popis',node('p',event.description));
+ if(event.explanation)addBlock('Vyhodnocení',node('p',event.explanation));
+ if(kind==='nasa')addBlock('Poznámka k ověření',node('p',event.status||'Jde o senzorový záznam NASA/JPL. Tento import sám o sobě neprovádí nezávislé potvrzení příčiny události.'));
+ if(event.coordinates?.latitude!=null&&event.coordinates?.longitude!=null||kind==='nasa'&&event.latitude!=null&&event.longitude!=null){
+  const lat=kind==='nasa'?event.latitude:event.coordinates.latitude,lon=kind==='nasa'?event.longitude:event.coordinates.longitude;
+  const a=node('a','Otevřít polohu v mapě');a.href='https://www.google.com/maps?q='+encodeURIComponent(lat+','+lon);a.target='_blank';a.rel='noopener';addBlock('Poloha',a);
+ }
+ const sources=kind==='manual'?(event.sources||[]):[{label:'NASA/JPL CNEOS Fireball Data',url:event.source_url||'https://cneos.jpl.nasa.gov/fireballs/'}];
+ const sourceList=node('div',undefined,'detail-sources');
+ if(sources.length){sources.forEach(src=>{if(src?.url){const a=node('a',src.label||src.url);a.href=src.url;a.target='_blank';a.rel='noopener';sourceList.append(a);}});if(sourceList.childElementCount)addBlock('Zdroje',sourceList);}
+ timelineModal.hidden=false;document.body.style.overflow='hidden';$('timelineDetailClose').focus();
+}
+function closeTimelineDetail(){timelineModal.hidden=true;timelineDetailBody.replaceChildren();document.body.style.overflow='';}
+$('timelineList').addEventListener('click',e=>{const button=e.target.closest('[data-timeline-detail]');if(button)showTimelineDetail(button.dataset.timelineDetail);});
+$('timelineDetailClose').addEventListener('click',closeTimelineDetail);
+timelineModal.addEventListener('click',e=>{if(e.target===timelineModal)closeTimelineDetail();});
+document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!timelineModal.hidden)closeTimelineDetail();});
 $('filter').addEventListener('input',renderManual);$('category').addEventListener('change',renderManual);$('timelineRange').addEventListener('change',renderTimeline);
 $('galleryCountry').addEventListener('change',renderEventGallery);$('galleryType').addEventListener('change',renderEventGallery);
 const galleryViewer=$('galleryViewer'),galleryViewerContent=$('galleryViewerContent');function closeGalleryViewer(){galleryViewer.hidden=true;galleryViewerContent.replaceChildren();document.body.style.overflow='';}function openGalleryViewer(kind,value,title,alt){galleryViewerContent.replaceChildren();if(kind==='image'){const img=node('img');img.src=value;img.alt=alt||title;galleryViewerContent.append(img);}else{const frame=node('iframe');frame.src='https://www.youtube-nocookie.com/embed/'+encodeURIComponent(value)+'?autoplay=1';frame.title=title;frame.allow='accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share';frame.allowFullscreen=true;galleryViewerContent.append(frame);} $('galleryViewerCaption').textContent=title||'';galleryViewer.hidden=false;document.body.style.overflow='hidden';$('galleryViewerClose').focus();}
