@@ -14,7 +14,7 @@
 .eyebrow{font-size:.75rem;letter-spacing:.16em;color:var(--accent);font-weight:700}h1{font-size:clamp(1.7rem,5vw,2.7rem);line-height:1.1;margin:.45rem 0}.sub,.muted{color:var(--muted)}
 .topline{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap}.pill{border:1px solid var(--line);border-radius:20px;padding:5px 10px;font-size:.8rem;color:var(--green)}
 a{color:var(--accent);text-decoration:none}a:hover{text-decoration:underline}.back{display:inline-block;margin-top:12px}
-.stats{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;margin:20px 0}.panel,.stat{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:15px;min-width:0}
+.stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin:20px 0}.panel,.stat{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:15px;min-width:0}
 .stat strong{display:block;font-size:1.7rem;overflow-wrap:anywhere}.stat span{font-size:.84rem;color:var(--muted)}
 .grid{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(260px,.7fr);gap:14px;margin:14px 0}
 h2{font-size:1.15rem;margin:0 0 12px}.section{margin-top:22px}
@@ -41,7 +41,7 @@ footer{border-top:1px solid var(--line);margin-top:26px;padding-top:16px;color:v
 <div class="stat"><strong id="manualCount">—</strong><span>záznamy v ručním katalogu</span></div>
 <div class="stat"><strong id="nasaCount">—</strong><span>záznamy NASA/JPL v archivu</span></div>
 <div class="stat"><strong id="geoCount">—</strong><span>záznamy se souřadnicemi NASA/JPL</span></div>
-<div class="stat"><strong id="lastUpdate">—</strong><span>poslední aktualizace archivu (UTC)</span></div>
+<div class="stat"><strong id="lastUpdate">—</strong><span>poslední import archivu (UTC)</span></div>\n<div class="stat"><strong id="lastObservation">—</strong><span>datum posledního pozorování NASA/JPL (UTC)</span></div>\n<div class="stat"><strong id="observationAge">—</strong><span>stáří posledního pozorování</span></div>
 </section>
 <div class="grid">
 <section class="panel"><h2>🌍 Mapa evidovaných poloh</h2><div id="map" aria-label="Mapa ručních pozorování a záznamů NASA/JPL"></div><p class="mapnote">Modré značky: ruční katalog · zlaté body: NASA/JPL. Poloha je převzata ze zdroje nebo přibližná.</p></section>
@@ -65,7 +65,7 @@ footer{border-top:1px solid var(--line);margin-top:26px;padding-top:16px;color:v
 const $=id=>document.getElementById(id);let manual=[],nasa=[],map;
 function node(tag,text,cls){const n=document.createElement(tag);if(cls)n.className=cls;if(text!==undefined)n.textContent=text;return n}
 function setDot(id,ok){$(id).classList.toggle('warn',!ok)}
-function shortDate(value){if(!value)return '—';const d=new Date(value);return Number.isNaN(d.getTime())?value.slice(0,10):d.toLocaleDateString('cs-CZ',{timeZone:'UTC'})}
+function shortDate(value){if(!value)return '—';const d=new Date(value);return Number.isNaN(d.getTime())?value.slice(0,10):d.toLocaleDateString('cs-CZ',{timeZone:'UTC'})}\nfunction shortDateTime(value){if(!value)return '—';const d=new Date(value);return Number.isNaN(d.getTime())?'—':d.toLocaleString('cs-CZ',{timeZone:'UTC',dateStyle:'short',timeStyle:'short'})}\nfunction ageLabel(value){const d=new Date(value);if(!value||Number.isNaN(d.getTime()))return 'Neznámé';const ms=Math.max(0,Date.now()-d.getTime());const days=Math.floor(ms/86400000),hours=Math.floor(ms%86400000/3600000),minutes=Math.floor(ms%3600000/60000);return days>0?days+' d '+hours+' h':hours>0?hours+' h '+minutes+' min':minutes+' min'}
 function renderManual(){
  const q=$('filter').value.toLocaleLowerCase('cs'),cat=$('category').value;
  const rows=manual.filter(e=>(!cat||e.category===cat)&&(!q||[e.title,e.location,e.description].join(' ').toLocaleLowerCase('cs').includes(q)));
@@ -105,10 +105,10 @@ async function load(){
   const r=await fetch('./nasa-fireballs.json');if(!r.ok)throw Error('HTTP '+r.status);const d=await r.json();nasa=d.events||[];
   const valid=nasa.filter(e=>Number.isFinite(e.latitude)&&Number.isFinite(e.longitude)).length;
   $('nasaCount').textContent=d.imported_count??nasa.length;$('geoCount').textContent=valid;
-  $('lastUpdate').textContent=d.generated_at_utc?new Date(d.generated_at_utc).toLocaleString('cs-CZ',{timeZone:'UTC'}):'—';
+  $('lastUpdate').textContent=shortDateTime(d.generated_at_utc);\n  const latestObservation=nasa.map(e=>e.date_utc).filter(Boolean).map(value=>({value,date:new Date(value)})).filter(item=>!Number.isNaN(item.date.getTime())).sort((a,b)=>b.date-a.date)[0];\n  $('lastObservation').textContent=latestObservation?shortDateTime(latestObservation.value):'—';\n  $('observationAge').textContent=latestObservation?ageLabel(latestObservation.value):'Neznámé';
   $('apiVersion').textContent='API verze: '+(d.source_api_version||'neuvedena');$('sourceCount').textContent='Počet záznamů dle zdroje: '+(d.source_count??'—');
   $('nasaState').textContent='Načteno '+nasa.length+' položek · archiv dostupný';setDot('nasaDot',true);
- }catch(e){$('nasaState').textContent='Archiv NASA/JPL není dostupný';setDot('nasaDot',false);$('nasaCount').textContent='0';$('geoCount').textContent='0';$('lastUpdate').textContent='—'}
+ }catch(e){$('nasaState').textContent='Archiv NASA/JPL není dostupný';setDot('nasaDot',false);$('nasaCount').textContent='0';$('geoCount').textContent='0';$('lastUpdate').textContent='—';$('lastObservation').textContent='—';$('observationAge').textContent='Neznámé'}
  renderManual();renderNasa();initMap();
 }
 $('filter').addEventListener('input',renderManual);$('category').addEventListener('change',renderManual);load();
