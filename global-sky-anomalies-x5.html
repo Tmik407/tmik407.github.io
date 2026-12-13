@@ -462,8 +462,8 @@ import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.m
  }
  function renderMarkers(){
   clearMarkers();const f=document.getElementById('mapFilter')?.value||'all';let manualPoints=[],nasaPoints=[];
-  manual.forEach(e=>{const c=e.coordinates;if(c&&Number.isFinite(Number(c.latitude))&&Number.isFinite(Number(c.longitude)))manualPoints.push({lat:Number(c.latitude),lon:Number(c.longitude),detail:'<b>'+escapeText(e.title)+'</b><br>'+escapeText(e.date)+' · '+escapeText(e.location)+'<br><small>Ruční katalog · přesnost: '+escapeText(c.precision||'neuvedena')+'</small>'});});
-  nasa.forEach(e=>{if(Number.isFinite(Number(e.latitude))&&Number.isFinite(Number(e.longitude)))nasaPoints.push({lat:Number(e.latitude),lon:Number(e.longitude),detail:'<b>NASA/JPL CNEOS</b><br>'+escapeText(e.date_utc)+'<br>Výška: '+(e.altitude_km??'—')+' km<br>Energie: '+(e.estimated_impact_energy_kt??'—')+' kt'});});
+  manual.forEach(e=>{const c=e.coordinates;if(c&&typeof c.latitude==='number'&&typeof c.longitude==='number'&&Number.isFinite(c.latitude)&&Number.isFinite(c.longitude)&&c.latitude>=-90&&c.latitude<=90&&c.longitude>=-180&&c.longitude<=180)manualPoints.push({lat:c.latitude,lon:c.longitude,detail:'<b>'+escapeText(e.title)+'</b><br>'+escapeText(e.date)+' · '+escapeText(e.location)+'<br><small>Ruční katalog · přesnost: '+escapeText(c.precision||'neuvedena')+'</small>'});});
+  nasa.forEach(e=>{if(typeof e.latitude==='number'&&typeof e.longitude==='number'&&Number.isFinite(e.latitude)&&Number.isFinite(e.longitude)&&e.latitude>=-90&&e.latitude<=90&&e.longitude>=-180&&e.longitude<=180)nasaPoints.push({lat:e.latitude,lon:e.longitude,detail:'<b>NASA/JPL CNEOS</b><br>'+escapeText(e.date_utc)+'<br>Výška: '+(e.altitude_km??'—')+' km<br>Energie: '+(e.estimated_impact_energy_kt??'—')+' kt'});});
   if(f!=='nasa')clusterAndDraw(manualPoints,0x8bd5ff,'Ruční katalog');
   if(f!=='manual')clusterAndDraw(nasaPoints,0xffca7a,'NASA/JPL');
   const total=(f==='nasa'?nasaPoints.length:f==='manual'?manualPoints.length:manualPoints.length+nasaPoints.length);
