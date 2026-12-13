@@ -154,8 +154,8 @@ function continentOf(lat,lon){
 function renderContinents(){
  const counts=new Map(CONTINENTS.map(([name])=>[name,{manual:0,nasa:0}]));
  let manualGeo=0,nasaGeo=0;
- manual.forEach(e=>{const c=e.coordinates;if(!c||!Number.isFinite(Number(c.latitude))||!Number.isFinite(Number(c.longitude)))return;manualGeo++;const name=continentOf(Number(c.latitude),Number(c.longitude));if(counts.has(name))counts.get(name).manual++;});
- nasa.forEach(e=>{if(!Number.isFinite(Number(e.latitude))||!Number.isFinite(Number(e.longitude)))return;nasaGeo++;const name=continentOf(Number(e.latitude),Number(e.longitude));if(counts.has(name))counts.get(name).nasa++;});
+ manual.forEach(e=>{const c=e.coordinates;if(!c||typeof c.latitude!=='number'||typeof c.longitude!=='number'||!Number.isFinite(c.latitude)||!Number.isFinite(c.longitude)||c.latitude < -90||c.latitude > 90||c.longitude < -180||c.longitude > 180)return;manualGeo++;const name=continentOf(c.latitude,c.longitude);if(counts.has(name))counts.get(name).manual++;});
+ nasa.forEach(e=>{if(typeof e.latitude!=='number'||typeof e.longitude!=='number'||!Number.isFinite(e.latitude)||!Number.isFinite(e.longitude)||e.latitude < -90||e.latitude > 90||e.longitude < -180||e.longitude > 180)return;nasaGeo++;const name=continentOf(e.latitude,e.longitude);if(counts.has(name))counts.get(name).nasa++;});
  const root=$('continentStats');if(!root)return;root.replaceChildren();
  CONTINENTS.forEach(([name])=>{const c=counts.get(name),total=c.manual+c.nasa,card=node('div',undefined,'freshitem');card.append(node('b',name));const totalLine=node('div',total+' záznamů','big');card.append(totalLine);card.append(node('div','Ruční katalog: '+c.manual,'small'));card.append(node('div','NASA/JPL: '+c.nasa,'small'));root.append(card);});
  const other=manualGeo+nasaGeo-[...counts.values()].reduce((n,c)=>n+c.manual+c.nasa,0);
