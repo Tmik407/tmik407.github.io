@@ -1,0 +1,84 @@
+name: GLOBAL SKY ANOMALIES X-5 – NASA/JPL archive
+on:
+  workflow_dispatch:
+  schedule:
+    # Once daily; CNEOS is not a real-time feed and asks clients to cache/reuse data.
+    - cron: "23 4 * * *"
+  push:
+    branches: [main]
+    paths:
+      - ".github/workflows/global-sky-anomalies-nasa.yml"
+      - "scripts/update_global_sky_anomalies_nasa.py"
+permissions:
+  contents: write
+concurrency:
+  group: global-sky-anomalies-nasa
+  cancel-in-progress: false
+jobs:
+  update:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          ref: main
+          fetch-depth: 0
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.12"
+      - name: Fetch and normalize NASA/JPL CNEOS fireball data
+        run: python -m py_compile scripts/update_global_sky_anomalies_nasa.py && python scripts/update_global_sky_anomalies_nasa.py
+      - name: Validate snapshot
+        run: |
+          python - <<'PY'
+          import datetime as dt, json
+          from pathlib import Path
+          p = Path("global-sky-anomalies-x5/nasa-fireballs.json")
+          d = json.loads(p.read_text(encoding="utf-8"))
+          events = d.get("events", [])
+          if d.get("source_api_version") != "1.2":
+              raise SystemExit("Unsupported API version in snapshot")
+          if d.get("imported_count") != len(events) or len(events) < 50:
+              raise SystemExit("Snapshot count validation failed")
+          ids = [e.get("id") for e in events]
+          if len(ids) != len(set(ids)):
+              raise SystemExit("Duplicate event IDs in NASA/JPL snapshot")
+          for e in events:
+              lat, lon = e.get("latitude"), e.get("longitude")
+              if (lat is None) != (lon is None):
+                  raise SystemExit("Latitude/longitude must both be present or both be null")
+              if lat is not None and not (-90 <= lat <= 90 and -180 <= lon <= 180):
+                  raise SystemExit("Invalid geographic coordinates")
+          generated = dt.datetime.fromisoformat(d["generated_at_utc"].replace("Z", "+00:00"))
+          if generated.tzinfo is None:
+              raise SystemExit("generated_at_utc must include timezone")
+          summary = (
+              "### GLOBAL SKY ANOMALIES X-5 – NASA/JPL import\n"
+              f"- API: {d['source_api_version']}\n"
+              f"- Imported: {len(events)} / source count {d.get('source_count')}\n"
+              f"- With coordinates: {sum(e['latitude'] is not None for e in events)}\n"
+              f"- Snapshot UTC: {d['generated_at_utc']}\n"
+              "- Validation: schema, unique IDs, coordinate ranges and timestamp OK\n"
+          )
+          print(summary)
+          with open(__import__("os").environ["GITHUB_STEP_SUMMARY"], "a", encoding="utf-8") as f:
+              f.write(summary)
+          PY
+      - name: Publish updated archive
+        run: |
+          set -euo pipefail
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add global-sky-anomalies-x5/nasa-fireballs.json
+          if ! git diff --cached --quiet; then
+            git commit -m "Update NASA/JPL CNEOS fireball archive"
+            for attempt in 1 2 3 4 5; do
+              git fetch origin main
+              git rebase origin/main
+              if git push origin HEAD:main; then exit 0; fi
+              sleep $((attempt * 3))
+            done
+            exit 1
+          else
+            echo "NASA/JPL snapshot unchanged; no commit required."
+          fi
