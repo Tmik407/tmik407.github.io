@@ -494,7 +494,7 @@ import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.m
   document.getElementById('globePause')?.addEventListener('click',e=>{paused=!paused;e.currentTarget.textContent=paused?'▶ Spustit rotaci':'⏸ Pozastavit rotaci';});
   document.getElementById('globeReset')?.addEventListener('click',()=>{rotX=.28;rotY=0;userZoomed=false;zoom=window.matchMedia('(max-width: 680px)').matches?5.9:4.7;camera.position.z=zoom;});
   window.addEventListener('x5:anomaly-data',e=>{manual=e.detail.manual||[];nasa=e.detail.nasa||[];renderMarkers();});if(window.x5AnomalyData){manual=window.x5AnomalyData.manual||[];nasa=window.x5AnomalyData.nasa||[];renderMarkers();}
-  animate();info.textContent='3D globus připraven. Načítám katalog událostí…';
+  animate();if(!window.x5AnomalyData)info.textContent='3D globus připraven. Čekám na načtení katalogu…';
  }catch(err){info.textContent='3D globus nelze spustit: '+err.message+' · Je nutná podpora WebGL a připojení k internetu.';}
 })();
 </script>
